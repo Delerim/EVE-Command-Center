@@ -415,6 +415,8 @@ public sealed class OverviewClientService : IDisposable
         }
         catch { }
     }
+    internal static string FormatRtssFps(double fps) => double.IsFinite(fps) && fps > 0 ? $"{fps:F1} FPS" : "— FPS";
+
     public OverviewPreviewTelemetry GetOverviewTelemetry(string characterName)
     {
         string systemName =
@@ -441,12 +443,9 @@ public sealed class OverviewClientService : IDisposable
         }
 
         string fpsText = "";
-        if (_settings.Settings.ShowRtssFps &&
-            pid > 0 &&
-            _latestFpsByPid.TryGetValue(pid, out double fps) &&
-            fps > 0)
+        if (_settings.Settings.ShowRtssFps && pid > 0)
         {
-            fpsText = $"{fps:F1} fps";
+            fpsText = FormatRtssFps(_latestFpsByPid.TryGetValue(pid, out double fps) ? fps : 0);
         }
 
         _alertBadges.TryGetValue(characterName ?? "", out var badge);

@@ -594,6 +594,12 @@ public partial class SettingsWindow
             return;
         }
         var (success, message) = RtssProfileService.GenerateProfile(fpsLimit, active, delay);
+        if (success)
+        {
+            ChkShowFps.IsChecked = true;
+            S.ShowRtssFps = true;
+            SaveDelayed();
+        }
         MessageBox.Show(message, success ? "RTSS Profile Created" : "RTSS Error",
             MessageBoxButton.OK, success ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }

@@ -211,7 +211,7 @@ public class AppSettings
     public int RtssFpsLimit { get; set; } = 15;
     public int RtssActiveFpsLimit { get; set; } = 0;
     public int RtssIdleDelayMs { get; set; } = 250;
-    public bool ShowRtssFps { get; set; } = false;
+    public bool ShowRtssFps { get; set; } = true;
 
     // FPS counter layout (#103). Sentinels keep every existing config
     // pixel-identical: -1 = the fixed 5px inset, 0 = follow ThumbnailTextSize.

@@ -448,6 +448,18 @@
                                             </DockPanel>
 
                                             <DockPanel Margin="0,1,0,0">
+                                                <TextBlock Text="{Binding PreviewFpsText}" DockPanel.Dock="Right" FontSize="10" FontWeight="SemiBold" Margin="6,0,0,0" ToolTip="Actual game FPS measured by RTSS; — means no sample.">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#8EC9E8"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter Property="Foreground" Value="#58D3B4"/></DataTrigger>
+                                                                <DataTrigger Binding="{Binding PreviewFpsText}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                                <DataTrigger Binding="{Binding PreviewFpsText}" Value="— FPS"><Setter Property="Foreground" Value="#FFD166"/></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <TextBlock Text="{Binding SystemText}"
                                                            DockPanel.Dock="Right"
                                                            FontSize="9.5"
@@ -830,11 +842,6 @@
                                                     <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
                                                 <DockPanel Grid.Row="0">
-                                                    <TextBlock Text="{Binding PreviewFpsText}"
-                                                               DockPanel.Dock="Right"
-                                                               Foreground="#E78282"
-                                                               FontSize="8.5"
-                                                               Margin="6,0,0,0"/>
                                                     <TextBlock FontSize="8.5"
                                                                Foreground="#A9CFC6"
                                                                TextTrimming="CharacterEllipsis">

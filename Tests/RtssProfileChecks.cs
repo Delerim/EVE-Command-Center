@@ -5,7 +5,11 @@ internal static partial class Program
 {
     private static void CheckRtssProfiles()
     {
+        Check(OverviewClientService.FormatRtssFps(0) == "— FPS", "Missing FPS sample is not presented as zero");
+        Check(OverviewClientService.FormatRtssFps(double.NaN) == "— FPS", "Invalid FPS sample is unavailable");
+        Check(OverviewClientService.FormatRtssFps(15).EndsWith(" FPS"), "Measured FPS uses explicit unit");
         var defaults = new AppSettings();
+        Check(defaults.ShowRtssFps, "FPS tile telemetry enabled by default");
         Check(defaults.RtssFpsLimit == 15 && defaults.RtssActiveFpsLimit == 0 && defaults.RtssIdleDelayMs == 250, "RTSS default configuration");
         foreach (int idle in new[] { 5, 10, 15, 30, 60, 240 })
         foreach (int active in new[] { 0, 30, 60, 144, 240, 1000 })
