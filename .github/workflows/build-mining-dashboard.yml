@@ -57,8 +57,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [xml]$project = Get-Content EveCommandCenter.csproj
-          if ($project.Project.PropertyGroup.Version -eq '3.8.15') {
-              gh release view v3.8.15 --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($project.Project.PropertyGroup.Version -eq '3.8.16') {
+              gh release view v3.8.16 --repo $env:GITHUB_REPOSITORY 2>$null
               if ($LASTEXITCODE -ne 0) { 'publish=true' >> $env:GITHUB_OUTPUT }
           }
           exit 0
@@ -95,7 +95,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $releaseTag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v3.8.15' }
+          $releaseTag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v3.8.16' }
           $tagArgs = if ($env:GITHUB_REF_TYPE -eq 'tag') { @('--verify-tag') } else { @('--target', $env:GITHUB_SHA) }
           gh release create "$releaseTag" `
             "artifacts/release/EVE-Command-Center-Windows-x64.zip" `

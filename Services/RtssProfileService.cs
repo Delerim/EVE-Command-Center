@@ -24,7 +24,7 @@ public static class RtssProfileService
         output.AppendLine("RTSS version: " + FileVersionInfo.GetVersionInfo(Path.Combine(dir, "RTSS.exe")).FileVersion);
         output.AppendLine("RTSS running: " + (Process.GetProcessesByName("RTSS").Length > 0));
         output.AppendLine("Path: " + dir);
-        foreach (var name in new[] { "Global", ProfileFileName })
+        foreach (var name in new[] { "Global", "Global.cfg", ProfileFileName })
         {
             var path = Path.Combine(dir, ProfileDirName, name);
             output.AppendLine("\nProfile: " + name);
@@ -253,108 +253,146 @@ public static class RtssProfileService
         }
     }
 
-    /// <summary>
-    /// Attempts to write the RTSS profile directly (works if Profiles dir is writable).
-    /// Falls back to spawning an elevated cmd /c copy to write with admin rights.
-    /// Does NOT require the main app to run as admin.
-    /// On success, attempts to restart RTSS so the new profile takes effect.
-    /// </summary>
+    // Only change the limiter keys; keep user OSD, hooking and renderer settings.
+    internal static string MergeLimiterSettings(string existing, int fpsLimit, int activeFps, int delayMs)
+    {
+        var generated = GenerateProfileContent(fpsLimit, activeFps, delayMs);
+        if (string.IsNullOrWhiteSpace(existing)) return generated;
+        var keys = new System.Collections.Generic.Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Limit"] = activeFps.ToString(),
+            ["LimitDenominator"] = "1",
+            ["LimitTime"] = "0",
+            ["LimitTimeDenominator"] = "1",
+            ["EnableIdleMode"] = "1",
+            ["IdleModeDetectionDelay"] = delayMs.ToString(),
+            ["IdleLimitTime"] = ((long)Math.Round(1000000.0 / fpsLimit)).ToString()
+        };
+        var result = new System.Collections.Generic.List<string>();
+        bool section = false, found = false;
+        void Flush()
+        {
+            foreach (var pair in keys) result.Add(pair.Key + "=" + pair.Value);
+        }
+        foreach (var line in existing.Replace("\r\n", "\n").Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.StartsWith("["))
+            {
+                if (section) Flush();
+                section = trimmed.Equals("[Framerate]", StringComparison.OrdinalIgnoreCase);
+                found |= section;
+            }
+            if (section && trimmed.Contains("=") && keys.ContainsKey(trimmed.Split('=')[0].Trim())) continue;
+            result.Add(line);
+        }
+        if (section) Flush();
+        if (!found) { result.Add("[Framerate]"); Flush(); }
+        return string.Join("\r\n", result);
+    }
+
+    internal static bool ProfileMatches(string profile, int fpsLimit, int activeFps, int delayMs)
+    {
+        var expected = new System.Collections.Generic.Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Limit"] = activeFps.ToString(), ["LimitDenominator"] = "1",
+            ["LimitTime"] = "0", ["LimitTimeDenominator"] = "1",
+            ["EnableIdleMode"] = "1", ["IdleModeDetectionDelay"] = delayMs.ToString(),
+            ["IdleLimitTime"] = ((long)Math.Round(1000000.0 / fpsLimit)).ToString()
+        };
+        bool section = false;
+        var seen = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in profile.Split('\n'))
+        {
+            var text = line.Trim();
+            if (text.StartsWith("[")) { section = text.Equals("[Framerate]", StringComparison.OrdinalIgnoreCase); continue; }
+            if (!section) continue;
+            int eq = text.IndexOf('=');
+            if (eq < 0) continue;
+            var key = text.Substring(0, eq).Trim();
+            if (expected.TryGetValue(key, out var value) &&
+                (!seen.Add(key) || text.Substring(eq + 1).Trim() != value)) return false;
+        }
+        return seen.Count == expected.Count;
+    }
+
     public static (bool success, string message) GenerateProfile(int fpsLimit, int activeFps = 0, int delayMs = 250)
     {
-        var installDir = GetInstallDir();
-        if (installDir == null)
-            return (false, "RTSS not found. Install RivaTuner Statistics Server first.");
-
-        var profileDir = Path.Combine(installDir, ProfileDirName);
-        var profilePath = Path.Combine(profileDir, ProfileFileName);
-        var content = GenerateProfileContent(fpsLimit, activeFps, delayMs);
-
-        // ── Try 1: Direct write (works if user has folder permissions) ──
+        var dir = GetInstallDir();
+        if (dir == null || !File.Exists(Path.Combine(dir, "RTSS.exe")))
+            return (false, "RTSS not installed.");
+        if (Process.GetProcessesByName("exefile").Length > 0)
+            return (false, "Close all EVE clients before applying the RTSS profile, then reopen them.");
+        string profile = Path.Combine(dir, ProfileDirName, ProfileFileName);
+        string temp = Path.Combine(Path.GetTempPath(), "ecc-rtss-" + Guid.NewGuid().ToString("N"));
+        bool wasRunning = Process.GetProcessesByName("RTSS").Length > 0;
         try
         {
-            if (!Directory.Exists(profileDir))
-                Directory.CreateDirectory(profileDir);
-
-            // Backup existing profile
-            if (File.Exists(profilePath))
+            Directory.CreateDirectory(temp);
+            // Stop the server before reading or writing: it may flush its cached profile on exit.
+            if (wasRunning)
             {
-                var backup = profilePath + ".bak";
-                File.Copy(profilePath, backup, overwrite: true);
-                Debug.WriteLine($"[RTSS:Profile] 💾 Backup created: {backup}");
+                using var stop = Process.Start(new ProcessStartInfo
+                {
+                    FileName = Path.Combine(Environment.SystemDirectory, "taskkill.exe"),
+                    Arguments = "/IM RTSS.exe /F",
+                    UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden
+                });
+                if (stop == null || !stop.WaitForExit(15000) || Process.GetProcessesByName("RTSS").Length > 0)
+                    return (false, "RTSS could not be stopped. Exit it from the tray and retry.");
             }
-
-            File.WriteAllText(profilePath, content);
-            Debug.WriteLine($"[RTSS:Profile] ✅ Profile written directly: {profilePath} (Idle FPS={fpsLimit})");
-
-            // Restart RTSS to pick up the new profile
-            RestartRtss();
-
-            return (true, $"RTSS profile created!\n\n📁 {profilePath}\n⚡ Idle FPS limit: {fpsLimit}\n\nRTSS has been restarted to apply the profile.");
-        }
-        catch (UnauthorizedAccessException)
-        {
-            Debug.WriteLine("[RTSS:Profile] ⚠ Direct write denied, trying elevated copy...");
-        }
-        catch (Exception ex) when (ex is not UnauthorizedAccessException)
-        {
-            Debug.WriteLine($"[RTSS:Profile] ❌ Direct write error: {ex.Message}");
-            return (false, $"Error writing RTSS profile: {ex.Message}");
-        }
-
-        // ── Try 2: Elevated subprocess (UAC prompt for copy only) ──
-        try
-        {
-            // Write content to a temp file, then copy it elevated
-            var tempFile = Path.Combine(Path.GetTempPath(), "evex_rtss_profile.cfg");
-            File.WriteAllText(tempFile, content);
-
-            // Ensure the Profiles directory exists (elevated mkdir + copy)
-            var script =
-                $"if not exist \"{profileDir}\" mkdir \"{profileDir}\" & " +
-                $"if exist \"{profilePath}\" copy /Y \"{profilePath}\" \"{profilePath}.bak\" & " +
-                $"copy /Y \"{tempFile}\" \"{profilePath}\"";
-
-            var psi = new ProcessStartInfo
+            if (Process.GetProcessesByName("RTSS").Length > 0)
+                return (false, "RTSS is still running. Exit it and retry.");
+            var content = MergeLimiterSettings(File.Exists(profile) ? File.ReadAllText(profile) : "", fpsLimit, activeFps, delayMs);
+            var source = Path.Combine(temp, "exefile.exe.cfg");
+            File.WriteAllText(source, content, new System.Text.UTF8Encoding(false));
+            // A unique backup avoids overwriting the original configuration.
+            var backup = profile + "." + Guid.NewGuid().ToString("N") + ".bak";
+            try
             {
-                FileName = "cmd.exe",
-                Arguments = $"/c {script}",
-                Verb = "runas",          // triggers UAC prompt
-                UseShellExecute = true,  // required for Verb
-                WindowStyle = ProcessWindowStyle.Hidden,
-                CreateNoWindow = true
-            };
-
-            var proc = Process.Start(psi);
-            proc?.WaitForExit(10_000);
-
-            // Clean up temp file
-            try { File.Delete(tempFile); } catch { /* ignore */ }
-
-            if (proc?.ExitCode == 0)
-            {
-                Debug.WriteLine($"[RTSS:Profile] ✅ Profile written via elevation: {profilePath}");
-
-                // Restart RTSS to pick up the new profile
-                RestartRtss();
-
-                return (true, $"RTSS profile created!\n\n📁 {profilePath}\n⚡ Idle FPS limit: {fpsLimit}\n\nRTSS has been restarted to apply the profile.");
+                Directory.CreateDirectory(Path.GetDirectoryName(profile)!);
+                if (File.Exists(profile)) File.Copy(profile, backup);
+                File.Copy(source, profile, true);
             }
-            else
+            catch (UnauthorizedAccessException)
             {
-                Debug.WriteLine($"[RTSS:Profile] ❌ Elevated copy failed (exit={proc?.ExitCode})");
-                return (false, $"Elevated copy failed. Use Manual Install instead.");
+                // Use literal paths in the elevated copy operation.
+                string Q(string value) => "'" + value.Replace("'", "''") + "'";
+                string script = "$ErrorActionPreference='Stop'; " +
+                    "New-Item -ItemType Directory -Force -Path " + Q(Path.GetDirectoryName(profile)!) + " | Out-Null; " +
+                    "if (Test-Path -LiteralPath " + Q(profile) + ") { Copy-Item -LiteralPath " + Q(profile) + " -Destination " + Q(backup) + " -ErrorAction Stop }; " +
+                    "Copy-Item -LiteralPath " + Q(source) + " -Destination " + Q(profile) + " -Force -ErrorAction Stop";
+                string encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+                using var copy = Process.Start(new ProcessStartInfo
+                {
+                    FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                    Arguments = "-NoProfile -NonInteractive -EncodedCommand " + encoded,
+                    Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden
+                });
+                if (copy == null || !copy.WaitForExit(30000) || copy.ExitCode != 0)
+                    return (false, "Elevated profile copy failed or timed out.");
             }
+            if (!ProfileMatches(File.ReadAllText(profile), fpsLimit, activeFps, delayMs))
+                return (false, "Written profile does not match the requested settings.");
+            if (Process.GetProcessesByName("RTSS").Length == 0)
+                Process.Start(new ProcessStartInfo { FileName = Path.Combine(dir, "RTSS.exe"), WorkingDirectory = dir, UseShellExecute = true });
+            System.Threading.Thread.Sleep(1500);
+            if (Process.GetProcessesByName("RTSS").Length == 0)
+                return (false, "Profile written, but RTSS did not start.");
+            if (!ProfileMatches(File.ReadAllText(profile), fpsLimit, activeFps, delayMs))
+                return (false, "RTSS changed the requested profile on startup. Run diagnostics.");
+            return (true, "RTSS profile verified on disk after restart. Reopen EVE to verify live FPS. Backup: " + backup);
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            // User cancelled UAC prompt
-            Debug.WriteLine("[RTSS:Profile] ⚠ User cancelled UAC prompt");
-            return (false, "Admin permission was declined.\nUse Manual Install to copy the file yourself.");
+            return (false, "Administrator permission declined. Profile application not verified.");
         }
-        catch (Exception ex)
+        catch (Exception ex) { return (false, "RTSS profile application failed: " + ex.Message); }
+        finally
         {
-            Debug.WriteLine($"[RTSS:Profile] ❌ Elevated copy error: {ex.Message}");
-            return (false, $"Error during elevated install: {ex.Message}\nUse Manual Install instead.");
+            try { Directory.Delete(temp, true); } catch { }
+            if (wasRunning && Process.GetProcessesByName("RTSS").Length == 0)
+                try { Process.Start(new ProcessStartInfo { FileName = Path.Combine(dir, "RTSS.exe"), WorkingDirectory = dir, UseShellExecute = true }); } catch { }
         }
     }
 }

@@ -1,3 +1,8 @@
+# EVE Command Center v3.8.16
+
+- **RTSS profile application fix.** Close EVE before applying; stop RTSS before modifying its profile, preserve unrelated settings, create a unique backup, restart and verify the requested limiter values on disk. Failed or cancelled operations no longer report success.
+- **Regression coverage.** Verify profile merging, old cap rejection, missing keys and reapplication. Live FPS remains separately verified in game.
+
 # EVE Command Center v3.8.15
 
 - **RTSS diagnostics.** Inspect installed version, running status, actual global and EVE profile settings, and measured FPS by client PID. Use FPS Limiter > Run FPS diagnostics.

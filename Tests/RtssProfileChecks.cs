@@ -12,6 +12,15 @@ internal static partial class Program
         Check(RtssMemoryReader.CalculateFps(0, 0, 0, 50000) == 20, "RTSS instantaneous fallback");
         Check(RtssMemoryReader.CalculateFps(0, 0, 0, 0) == 0, "RTSS absent sample");
         Check(RtssMemoryReader.CalculateFps(uint.MaxValue - 499, 500, 15, 0) == 15, "RTSS timestamp rollover");
+        var original = "[OSD]\r\nEnableOSD=1\r\n[Framerate]\r\nLimit=20\r\nPassiveWait=1\r\n[Hooking]\r\nHookDirectDraw=0\r\n";
+        var merged = RtssProfileService.MergeLimiterSettings(original, 15, 0, 250);
+        Check(RtssProfileService.ProfileMatches(merged, 15, 0, 250), "Merged RTSS profile matches requested limiter");
+        Check(merged.Contains("EnableOSD=1") && merged.Contains("HookDirectDraw=0") && merged.Contains("PassiveWait=1"), "RTSS preserves unrelated profile settings");
+        Check(!RtssProfileService.ProfileMatches(original, 15, 0, 250), "Old 20 FPS profile rejected");
+        Check(!RtssProfileService.ProfileMatches(merged.Replace("Limit=0", "Limit=20"), 15, 0, 250), "Overwritten foreground cap rejected");
+        Check(!RtssProfileService.ProfileMatches(merged.Replace("EnableIdleMode=1", ""), 15, 0, 250), "Missing idle key rejected");
+        Check(RtssProfileService.ProfileMatches(RtssProfileService.MergeLimiterSettings("[OSD]\nEnableOSD=1", 15, 144, 250), 15, 144, 250), "Missing framerate section created");
+        Check(RtssProfileService.ProfileMatches(RtssProfileService.MergeLimiterSettings(merged, 30, 144, 500), 30, 144, 500), "Reapply changes existing limiter keys");
         var defaults = new AppSettings();
         Check(defaults.ShowRtssFps, "FPS tile telemetry enabled by default");
         Check(defaults.RtssFpsLimit == 15 && defaults.RtssActiveFpsLimit == 0 && defaults.RtssIdleDelayMs == 250, "RTSS default configuration");
