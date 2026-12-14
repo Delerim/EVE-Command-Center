@@ -1,0 +1,27 @@
+using EveCommandCenter.Services;
+using EveCommandCenter.Models;
+
+internal static partial class Program
+{
+    private static void CheckRtssProfiles()
+    {
+        var defaults = new AppSettings();
+        Check(defaults.RtssFpsLimit == 15 && defaults.RtssActiveFpsLimit == 0 && defaults.RtssIdleDelayMs == 250, "RTSS default configuration");
+        foreach (int idle in new[] { 5, 10, 15, 30, 60, 240 })
+        foreach (int active in new[] { 0, 30, 60, 144, 240, 1000 })
+        foreach (int delay in new[] { 0, 250, 2000, 10000 })
+        {
+            var lines = RtssProfileService.GenerateProfileContent(idle, active, delay).Split('\n');
+            Check(lines.Contains($"Limit={active}") && lines.Contains("EnableIdleMode=1") &&
+                  lines.Contains($"IdleLimitTime={(long)Math.Round(1000000.0 / idle)}") &&
+                  lines.Contains($"IdleModeDetectionDelay={delay}"), $"RTSS profile {idle}/{active}/{delay}");
+        }
+        foreach (var invalid in new[] { (0,0,250), (241,0,250), (15,-1,250), (15,1001,250), (15,0,-1), (15,0,10001) })
+        {
+            bool rejected = false;
+            try { RtssProfileService.GenerateProfileContent(invalid.Item1, invalid.Item2, invalid.Item3); }
+            catch (ArgumentOutOfRangeException) { rejected = true; }
+            Check(rejected, "RTSS rejects invalid range " + invalid);
+        }
+    }
+}

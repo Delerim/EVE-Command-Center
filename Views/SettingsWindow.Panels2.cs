@@ -552,10 +552,25 @@ public partial class SettingsWindow
             if (item.Tag?.ToString() == fps.ToString()) { CmbFpsLimit.SelectedItem = item; return; }
     }
 
+    private bool TryReadRtssLimits(out int active, out int delay)
+    {
+        bool a = int.TryParse(TxtRtssActiveFps.Text, out active) && active >= 0 && active <= 1000;
+        bool d = int.TryParse(TxtRtssDelay.Text, out delay) && delay >= 0 && delay <= 10000;
+        return a && d;
+    }
+
+    private void OnRtssLimitsChanged(object s, TextChangedEventArgs e)
+    {
+        if (_loading || TxtRtssActiveFps == null || TxtRtssDelay == null) return;
+        if (!TryReadRtssLimits(out int active, out int delay)) return;
+        S.RtssActiveFpsLimit = active;
+        S.RtssIdleDelayMs = delay;
+        SaveDelayed();
+    }
+
     private void DetectRtss()
     {
-        var paths = new[] { @"C:\Program Files (x86)\RivaTuner Statistics Server\RTSS.exe", @"C:\Program Files\RivaTuner Statistics Server\RTSS.exe" };
-        bool found = paths.Any(File.Exists);
+        bool found = RtssProfileService.IsInstalled();
         TxtRtssStatus.Text = found ? "\u2714 RTSS detected" : "\u26a0 RTSS not detected";
         TxtRtssStatus.Foreground = found ? Brushes.LimeGreen : Brushes.Orange;
 
@@ -573,7 +588,12 @@ public partial class SettingsWindow
         if (CmbFpsLimit.SelectedItem is System.Windows.Controls.ComboBoxItem item && item.Tag is string tag)
             int.TryParse(tag, out fpsLimit);
 
-        var (success, message) = RtssProfileService.GenerateProfile(fpsLimit);
+        if (!TryReadRtssLimits(out int active, out int delay))
+        {
+            MessageBox.Show("Active FPS must be 0–1000 and delay 0–10000 ms.", "Invalid RTSS settings");
+            return;
+        }
+        var (success, message) = RtssProfileService.GenerateProfile(fpsLimit, active, delay);
         MessageBox.Show(message, success ? "RTSS Profile Created" : "RTSS Error",
             MessageBoxButton.OK, success ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
@@ -584,7 +604,12 @@ public partial class SettingsWindow
         if (CmbFpsLimit.SelectedItem is System.Windows.Controls.ComboBoxItem item && item.Tag is string tag)
             int.TryParse(tag, out fpsLimit);
 
-        var content = RtssProfileService.GenerateProfileContent(fpsLimit);
+        if (!TryReadRtssLimits(out int active, out int delay))
+        {
+            MessageBox.Show("Active FPS must be 0–1000 and delay 0–10000 ms.", "Invalid RTSS settings");
+            return;
+        }
+        var content = RtssProfileService.GenerateProfileContent(fpsLimit, active, delay);
 
         // Write to temp as the correct filename, then put the file on the clipboard
         var tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "EVECommandCenter");

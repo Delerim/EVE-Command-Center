@@ -68,8 +68,11 @@ public static class RtssProfileService
     /// Uses IdleLimitTime (microseconds) = 1,000,000 / targetFPS for background limiting.
     /// Profile format matches the AHK pre-release exactly.
     /// </summary>
-    public static string GenerateProfileContent(int fpsLimit)
+    public static string GenerateProfileContent(int fpsLimit, int activeFps = 0, int delayMs = 250)
     {
+        if (fpsLimit < 1 || fpsLimit > 240) throw new ArgumentOutOfRangeException(nameof(fpsLimit));
+        if (activeFps < 0 || activeFps > 1000) throw new ArgumentOutOfRangeException(nameof(activeFps));
+        if (delayMs < 0 || delayMs > 10000) throw new ArgumentOutOfRangeException(nameof(delayMs));
         // RTSS uses IdleLimitTime in microseconds: 1,000,000 / targetFPS
         long idleTime = (long)Math.Round(1_000_000.0 / fpsLimit);
         string timestamp = DateTime.Now.ToString("dd-MM-yyyy, HH:mm:ss");
@@ -104,7 +107,7 @@ public static class RtssProfileService
             "FrametimeCalc=0\n" +
             "PercentileBuffer=0\n" +
             "[Framerate]\n" +
-            "Limit=60\n" +
+            $"Limit={activeFps}\n" +
             "LimitDenominator=1\n" +
             "LimitTime=0\n" +
             "LimitTimeDenominator=1\n" +
@@ -117,7 +120,7 @@ public static class RtssProfileService
             "ReflexSleep=0\n" +
             "ReflexSetLatencyMarker=1\n" +
             "EnableIdleMode=1\n" +
-            "IdleModeDetectionDelay=2000\n" +
+            $"IdleModeDetectionDelay={delayMs}\n" +
             $"IdleLimitTime={idleTime}\n" +
             "[Hooking]\n" +
             "EnableHooking=1\n" +
@@ -215,7 +218,7 @@ public static class RtssProfileService
     /// Does NOT require the main app to run as admin.
     /// On success, attempts to restart RTSS so the new profile takes effect.
     /// </summary>
-    public static (bool success, string message) GenerateProfile(int fpsLimit)
+    public static (bool success, string message) GenerateProfile(int fpsLimit, int activeFps = 0, int delayMs = 250)
     {
         var installDir = GetInstallDir();
         if (installDir == null)
@@ -223,7 +226,7 @@ public static class RtssProfileService
 
         var profileDir = Path.Combine(installDir, ProfileDirName);
         var profilePath = Path.Combine(profileDir, ProfileFileName);
-        var content = GenerateProfileContent(fpsLimit);
+        var content = GenerateProfileContent(fpsLimit, activeFps, delayMs);
 
         // ── Try 1: Direct write (works if user has folder permissions) ──
         try
