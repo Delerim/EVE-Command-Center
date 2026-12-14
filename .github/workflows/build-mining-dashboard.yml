@@ -49,12 +49,26 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+      - name: Select RTSS release
+        id: rtss_release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [xml]$project = Get-Content EveCommandCenter.csproj
+          if ($project.Project.PropertyGroup.Version -eq '3.8.14') {
+              gh release view v3.8.14 --repo $env:GITHUB_REPOSITORY 2>$null
+              if ($LASTEXITCODE -ne 0) { 'publish=true' >> $env:GITHUB_OUTPUT }
+          }
+          exit 0
+
       - name: Package public download
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || steps.rtss_release.outputs.publish == 'true'
         shell: pwsh
         run: |
           [xml]$project = Get-Content EveCommandCenter.csproj
-          if ("v$($project.Project.PropertyGroup.Version)" -ne $env:GITHUB_REF_NAME) {
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and "v$($project.Project.PropertyGroup.Version)" -ne $env:GITHUB_REF_NAME) {
               throw 'Tag must match project version'
           }
 
@@ -76,15 +90,17 @@ jobs:
             Set-Content artifacts/release/SHA256SUMS.txt
 
       - name: Publish GitHub Release directly
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || steps.rtss_release.outputs.publish == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$env:GITHUB_REF_NAME" `
+          $releaseTag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v3.8.14' }
+          $tagArgs = if ($env:GITHUB_REF_TYPE -eq 'tag') { @('--verify-tag') } else { @('--target', $env:GITHUB_SHA) }
+          gh release create "$releaseTag" `
             "artifacts/release/EVE-Command-Center-Windows-x64.zip" `
             "artifacts/release/EVE.Command.Center.exe" `
             "artifacts/release/SHA256SUMS.txt" `
-            --verify-tag `
-            --title "EVE Command Center $env:GITHUB_REF_NAME" `
+            @tagArgs `
+            --title "EVE Command Center $releaseTag" `
             --notes-file RELEASE_NOTES.md

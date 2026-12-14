@@ -1,3 +1,9 @@
+# EVE Command Center v3.8.14
+
+- **RTSS FPS management.** Configure foreground FPS (0 = unlimited), background FPS (15 by default) and idle delay (250 ms by default); apply an EVE-specific RTSS profile. RTSS must be installed separately.
+- **Fleet FPS telemetry.** Actual RTSS FPS appears on shared character tiles across Mining, Overview and combat modes. Active and background clients are distinguished; unavailable samples display a dash. Applying the profile enables telemetry.
+- **Validation.** Adds profile generation and telemetry formatting regression checks. Live multi-client RTSS validation remains outstanding.
+
 # EVE Command Center v3.8.13
 
 - **Mining stream timing.** Recent full pulls establish the actual recurrence of independently identified resources, preventing short startup intervals from locking a continuing stream to a half or third cycle. Delayed pulls re-anchor their resource immediately. Short partial pulls record activity without replacing the full-yield cycle. Same-resource lanes retain independent stop detection and ambiguous observations remain neutral.
