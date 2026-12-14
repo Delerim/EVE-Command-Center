@@ -28,6 +28,8 @@ internal static partial class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        CheckRtssProfiles();
+        if (args.FirstOrDefault() == "--audit-rtss") return;
         if (args.FirstOrDefault() == "--audit-legacy-cleanup")
         {
             var cleanupApp = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };

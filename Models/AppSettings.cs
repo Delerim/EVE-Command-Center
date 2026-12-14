@@ -209,6 +209,8 @@ public class AppSettings
     // ── RTSS / Misc ─────────────────────────────────────────────────
     public bool RtssEnabled { get; set; } = false;
     public int RtssFpsLimit { get; set; } = 15;
+    public int RtssActiveFpsLimit { get; set; } = 0;
+    public int RtssIdleDelayMs { get; set; } = 250;
     public bool ShowRtssFps { get; set; } = false;
 
     // FPS counter layout (#103). Sentinels keep every existing config

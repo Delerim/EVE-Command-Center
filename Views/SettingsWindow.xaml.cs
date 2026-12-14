@@ -382,6 +382,8 @@ public partial class SettingsWindow : Window
             // FPS
             ChkShowFps.IsChecked = S.ShowRtssFps;
             SelectFpsLimit(S.RtssFpsLimit);
+            TxtRtssActiveFps.Text = S.RtssActiveFpsLimit.ToString();
+            TxtRtssDelay.Text = S.RtssIdleDelayMs.ToString();
 
             // Hotkeys
             LoadHotkeysList();

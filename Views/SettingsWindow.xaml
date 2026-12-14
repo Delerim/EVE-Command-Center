@@ -810,6 +810,15 @@
                                     <ComboBoxItem Content="60" Tag="60"/>
                                 </ComboBox>
                             </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,3">
+                                <Label Content="Active FPS (0 = unlimited)"/>
+                                <TextBox x:Name="TxtRtssActiveFps" Width="100" TextChanged="OnRtssLimitsChanged"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,3">
+                                <Label Content="Background delay (ms)"/>
+                                <TextBox x:Name="TxtRtssDelay" Width="100" TextChanged="OnRtssLimitsChanged"/>
+                            </StackPanel>
+                            <TextBlock Text="RTSS handles focus changes automatically. Apply the profile after changing limits." TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}"/>
                             <Button Content="{DynamicResource L.Fps.ApplyProfile}" Padding="10,5" Click="OnApplyRtssProfile"
                                     HorizontalAlignment="Left" Margin="0,8,0,0"
                                     Background="{StaticResource AccentBrush}" Foreground="White" BorderThickness="0"/>
