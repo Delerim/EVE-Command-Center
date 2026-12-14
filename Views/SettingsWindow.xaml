@@ -826,6 +826,12 @@
                                        Foreground="{StaticResource TextSecondaryBrush}" FontStyle="Italic" Margin="0,4,0,0" TextWrapping="Wrap" FontSize="10.5"/>
                         </StackPanel>
                     </GroupBox>
+                    <GroupBox Header="RTSS diagnostics">
+                        <StackPanel>
+                            <Button Content="Run FPS diagnostics" Click="OnRunRtssDiagnostics" HorizontalAlignment="Left" Padding="10,5"/>
+                            <TextBlock x:Name="TxtRtssDiagnostics" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </GroupBox>
                     <GroupBox Header="{DynamicResource L.Fps.ManualInstall}">
                         <StackPanel>
                             <TextBlock Text="{DynamicResource L.Fps.ManualNote}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>

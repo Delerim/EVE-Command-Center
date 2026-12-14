@@ -568,6 +568,11 @@ public partial class SettingsWindow
         SaveDelayed();
     }
 
+    private void OnRunRtssDiagnostics(object s, RoutedEventArgs e)
+    {
+        TxtRtssDiagnostics.Text = RtssProfileService.GetDiagnostics(S.RtssFpsLimit, S.RtssActiveFpsLimit, S.RtssIdleDelayMs);
+    }
+
     private void DetectRtss()
     {
         bool found = RtssProfileService.IsInstalled();

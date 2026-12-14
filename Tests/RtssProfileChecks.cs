@@ -8,6 +8,10 @@ internal static partial class Program
         Check(OverviewClientService.FormatRtssFps(0) == "— FPS", "Missing FPS sample is not presented as zero");
         Check(OverviewClientService.FormatRtssFps(double.NaN) == "— FPS", "Invalid FPS sample is unavailable");
         Check(OverviewClientService.FormatRtssFps(15).EndsWith(" FPS"), "Measured FPS uses explicit unit");
+        Check(RtssMemoryReader.CalculateFps(1000, 2000, 15, 50000) == 15, "RTSS interval average preferred over instantaneous FPS");
+        Check(RtssMemoryReader.CalculateFps(0, 0, 0, 50000) == 20, "RTSS instantaneous fallback");
+        Check(RtssMemoryReader.CalculateFps(0, 0, 0, 0) == 0, "RTSS absent sample");
+        Check(RtssMemoryReader.CalculateFps(uint.MaxValue - 499, 500, 15, 0) == 15, "RTSS timestamp rollover");
         var defaults = new AppSettings();
         Check(defaults.ShowRtssFps, "FPS tile telemetry enabled by default");
         Check(defaults.RtssFpsLimit == 15 && defaults.RtssActiveFpsLimit == 0 && defaults.RtssIdleDelayMs == 250, "RTSS default configuration");

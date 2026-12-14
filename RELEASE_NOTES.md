@@ -1,3 +1,8 @@
+# EVE Command Center v3.8.15
+
+- **RTSS diagnostics.** Inspect installed version, running status, actual global and EVE profile settings, and measured FPS by client PID. Use FPS Limiter > Run FPS diagnostics.
+- **Telemetry.** Prefer interval-average FPS, validate shared-memory array bounds and handle timestamp rollover. Actual live client verification remains required.
+
 # EVE Command Center v3.8.14
 
 - **RTSS FPS management.** Configure foreground FPS (0 = unlimited), background FPS (15 by default) and idle delay (250 ms by default); apply an EVE-specific RTSS profile. RTSS must be installed separately.

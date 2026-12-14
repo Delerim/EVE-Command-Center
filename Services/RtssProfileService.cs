@@ -16,6 +16,47 @@ public static class RtssProfileService
     private const string ProfileFileName = "exefile.exe.cfg";
 
     /// <summary>Detects if RTSS is installed by looking for RTSS.exe.</summary>
+    public static string GetDiagnostics(int idleFps, int activeFps, int delayMs)
+    {
+        var output = new System.Text.StringBuilder();
+        var dir = GetInstallDir();
+        if (dir == null || !File.Exists(Path.Combine(dir, "RTSS.exe"))) return "RTSS not installed.";
+        output.AppendLine("RTSS version: " + FileVersionInfo.GetVersionInfo(Path.Combine(dir, "RTSS.exe")).FileVersion);
+        output.AppendLine("RTSS running: " + (Process.GetProcessesByName("RTSS").Length > 0));
+        output.AppendLine("Path: " + dir);
+        foreach (var name in new[] { "Global", ProfileFileName })
+        {
+            var path = Path.Combine(dir, ProfileDirName, name);
+            output.AppendLine("\nProfile: " + name);
+            try
+            {
+                if (!File.Exists(path)) { output.AppendLine("Missing"); continue; }
+                bool section = false;
+                foreach (var line in File.ReadLines(path))
+                {
+                    var value = line.Trim();
+                    if (value.StartsWith("[")) section = value.Equals("[Framerate]", StringComparison.OrdinalIgnoreCase);
+                    else if (section) output.AppendLine(value);
+                }
+            }
+            catch (Exception ex) { output.AppendLine(ex.Message); }
+        }
+        output.AppendLine($"\nRequested: foreground {activeFps} (0 = unlimited), background {idleFps}, delay {delayMs} ms");
+        var samples = RtssMemoryReader.GetAllFps();
+        var foreground = EveCommandCenter.Interop.User32.GetForegroundWindow();
+        EveCommandCenter.Interop.User32.GetWindowThreadProcessId(foreground, out uint foregroundPid);
+        foreach (var process in Process.GetProcessesByName("exefile"))
+        {
+            using (process)
+            {
+                var active = process.Id == foregroundPid;
+                var measured = samples.TryGetValue(process.Id, out double fps) && fps > 0 ? $"{fps:F1} FPS" : "no sample";
+                output.AppendLine($"PID {process.Id}: {(active ? "foreground" : "background")} | {measured} | target {(active ? activeFps : idleFps)}");
+            }
+        }
+        return output.ToString();
+    }
+
     public static bool IsInstalled()
     {
         var dir = GetInstallDir();
