@@ -75,14 +75,15 @@ internal static partial class Program
         var tracker = new LiveMiningHold();
         tracker.Configure("A", 42, now);
         (double, double) Volumes(string _) => (10, .1);
-        void Add(string kind, long units = 0) => tracker.Record(new("A", now.AddSeconds(1), kind, "Ore", units), now.AddSeconds(1));
+        void Add(string kind, long units = 0, int seconds = 1) =>
+            tracker.Record(new("A", now.AddSeconds(seconds), kind, "Ore", units), now.AddSeconds(seconds));
         Add("mined", 100);
         Check(tracker.Present("A", 10000, Volumes).Percent == 10, "Live mining adds physical volume");
         Add("compress", 100);
         Check(Math.Abs(tracker.Present("A", 10000, Volumes).Percent - .1) < .0001, "Compression replaces raw volume with compressed volume");
-        Add("full");
+        Add("full", seconds: 2);
         Check(tracker.Present("A", 10000, Volumes).Percent == 100, "Full notification anchors to actual ship capacity");
-        Add("compress", 100);
+        Add("compress", 100, seconds: 3);
         Check(Math.Abs(tracker.Present("A", 10000, Volumes).Percent - 90.1) < .0001, "Compression reduces an anchored full hold");
         // Regression: a miner hits 100%, compresses in space, and restarts its
         // lasers. It must not require the user to hit Reset after each cycle.
@@ -114,7 +115,40 @@ internal static partial class Program
         Check(LiveMiningHold.Parse(
             $"[ {anchor.AddSeconds(9):yyyy.MM.dd HH:mm:ss} ] (notify) Other Miner compressed 100 Ore using your compression services.", "Sikran") == null,
             "Another pilot's compression service remains excluded");
-        tracker.Empty("A", now.AddSeconds(2));
+        // A whole-second timestamp cannot distinguish the two notifications.
+        // Test both delivery orders, duplicate warnings, subsequent mining and
+        // a genuinely later full warning using the actual Hulk capacity.
+        foreach (bool compressionFirst in new[] { false, true })
+        {
+            var race = new LiveMiningHold();
+            race.Configure("Mundifari", 42, now);
+            race.Configure("Other", 43, now);
+            var stamp = now.AddSeconds(10);
+            var full = new HoldLogEvent("Mundifari", stamp, "full");
+            var compress = new HoldLogEvent("Mundifari", stamp, "compress", "Zeolites", 500);
+            race.Record(compressionFirst ? compress : full, stamp);
+            race.Record(compressionFirst ? full : compress, stamp);
+            race.Record(full, stamp.AddSeconds(1));
+            race.Record(compress, stamp.AddSeconds(1));
+            Check(Math.Abs(race.Present("Mundifari", 11500, Volumes).Percent - 6550d / 11500 * 100) < .0001,
+                "Same-second full and compression notifications recover in either order without replaying duplicate compression");
+            race.Record(new("Mundifari", stamp.AddSeconds(2), "mined", "Zeolites", 100), stamp.AddSeconds(2));
+            Check(Math.Abs(race.Present("Mundifari", 11500, Volumes).Percent - 7550d / 11500 * 100) < .0001,
+                "Mining resumes after the same-second race");
+            Check(race.Present("Other", 11500, Volumes).Percent == 0,
+                "Compression recovery is isolated to the affected pilot");
+            race.Record(new("Mundifari", stamp.AddSeconds(3), "full"), stamp.AddSeconds(3));
+            Check(race.Present("Mundifari", 11500, Volumes).Percent == 100,
+                "A later genuine full warning still anchors the next cycle");
+        }
+        // A late mining line must not be replayed after a later compression.
+        var reorder = new LiveMiningHold();
+        reorder.Configure("A", 42, now);
+        reorder.Record(new("A", now.AddSeconds(3), "compress", "Ore", 100), now.AddSeconds(3));
+        reorder.Record(new("A", now.AddSeconds(2), "mined", "Ore", 100), now.AddSeconds(4));
+        Check(Math.Abs(reorder.Present("A", 10000, Volumes).Percent - .1) < .0001,
+            "Distinct timestamps replay chronologically even if delivered out of order");
+        tracker.Empty("A", now.AddSeconds(4));
         Check(tracker.Present("A", 10000, Volumes).Percent == 0, "Explicit empty correction resets accumulated contents");
         Add("mined", 100);
         Check(tracker.Present("A", 10000, Volumes).Percent == 0, "Old events cannot resurrect unloaded ore");
