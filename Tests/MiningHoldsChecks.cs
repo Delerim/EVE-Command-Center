@@ -123,21 +123,21 @@ internal static partial class Program
             var race = new LiveMiningHold();
             race.Configure("Mundifari", 42, now);
             race.Configure("Other", 43, now);
-            var stamp = now.AddSeconds(10);
-            var full = new HoldLogEvent("Mundifari", stamp, "full");
-            var compress = new HoldLogEvent("Mundifari", stamp, "compress", "Zeolites", 500);
-            race.Record(compressionFirst ? compress : full, stamp);
-            race.Record(compressionFirst ? full : compress, stamp);
-            race.Record(full, stamp.AddSeconds(1));
-            race.Record(compress, stamp.AddSeconds(1));
+            var raceStamp = now.AddSeconds(10);
+            var full = new HoldLogEvent("Mundifari", raceStamp, "full");
+            var compress = new HoldLogEvent("Mundifari", raceStamp, "compress", "Zeolites", 500);
+            race.Record(compressionFirst ? compress : full, raceStamp);
+            race.Record(compressionFirst ? full : compress, raceStamp);
+            race.Record(full, raceStamp.AddSeconds(1));
+            race.Record(compress, raceStamp.AddSeconds(1));
             Check(Math.Abs(race.Present("Mundifari", 11500, Volumes).Percent - 6550d / 11500 * 100) < .0001,
                 "Same-second full and compression notifications recover in either order without replaying duplicate compression");
-            race.Record(new("Mundifari", stamp.AddSeconds(2), "mined", "Zeolites", 100), stamp.AddSeconds(2));
+            race.Record(new("Mundifari", raceStamp.AddSeconds(2), "mined", "Zeolites", 100), raceStamp.AddSeconds(2));
             Check(Math.Abs(race.Present("Mundifari", 11500, Volumes).Percent - 7550d / 11500 * 100) < .0001,
                 "Mining resumes after the same-second race");
             Check(race.Present("Other", 11500, Volumes).Percent == 0,
                 "Compression recovery is isolated to the affected pilot");
-            race.Record(new("Mundifari", stamp.AddSeconds(3), "full"), stamp.AddSeconds(3));
+            race.Record(new("Mundifari", raceStamp.AddSeconds(3), "full"), raceStamp.AddSeconds(3));
             Check(race.Present("Mundifari", 11500, Volumes).Percent == 100,
                 "A later genuine full warning still anchors the next cycle");
         }
