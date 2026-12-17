@@ -141,6 +141,41 @@ internal static partial class Program
             Check(race.Present("Mundifari", 11500, Volumes).Percent == 100,
                 "A later genuine full warning still anchors the next cycle");
         }
+        // Reduced replay of the actual 17 December Mundifari log. Only the
+        // physical-volume resolver is synthetic; messages and quantities are real.
+        var observed = new LiveMiningHold();
+        var observedStart = new DateTime(2026, 12, 17, 13, 4, 0, DateTimeKind.Utc);
+        observed.Configure("Mundifari", 42, observedStart);
+        foreach (var line in new[] {
+            "[ 2026.12.17 13:04:17 ] (notify) Successfully compressed Zeolites into 536 Compressed Zeolites.",
+            "[ 2026.12.17 13:04:17 ] (notify) Successfully compressed Brimful Zeolites into 199 Compressed Brimful Zeolites.",
+            "[ 2026.12.17 13:04:17 ] (notify) Your Abyssal Modulated Strip Miner has completed operations. Ship's cargo hold is full."
+        })
+        {
+            var evt = LiveMiningHold.Parse(line, "Mundifari")!;
+            Check(evt != null, "Observed December mining hold notification parses");
+            observed.Record(evt!, evt!.Utc);
+        }
+        Check(Math.Abs(observed.Present("Mundifari", 11500, Volumes).Percent - (11500 - 735 * 9.9) / 11500 * 100) < .0001,
+            "Observed same-second mixed-ore compression is not erased by the full warning");
+        var morning = new LiveMiningHold();
+        morning.Configure("Mundifari", 42, new DateTime(2026, 12, 17, 10, 12, 0, DateTimeKind.Utc));
+        foreach (var line in new[] {
+            "[ 2026.12.17 10:12:24 ] (notify) Your Abyssal Modulated Strip Miner has completed operations. Ship's cargo hold is full.",
+            "[ 2026.12.17 10:12:25 ] (notify) Successfully compressed Zeolites into 709 Compressed Zeolites.",
+            "[ 2026.12.17 10:12:26 ] (notify) Your Abyssal Modulated Strip Miner has completed operations. Ship's cargo hold is full."
+        })
+        {
+            var evt = LiveMiningHold.Parse(line, "Mundifari")!;
+            morning.Record(evt, evt.Utc);
+        }
+        Check(Math.Abs(morning.Present("Mundifari", 11500, Volumes).Percent - (11500 - 709 * 9.9) / 11500 * 100) < .0001,
+            "Observed delayed second warning does not discard confirmed compression");
+        var morningResume = new DateTime(2026, 12, 17, 10, 12, 27, DateTimeKind.Utc);
+        morning.Record(new("Mundifari", morningResume, "mined", "Zeolites", 709), morningResume);
+        morning.Record(new("Mundifari", morningResume.AddSeconds(1), "full"), morningResume.AddSeconds(1));
+        Check(morning.Present("Mundifari", 11500, Volumes).Percent == 100,
+            "Fresh mining followed by a full warning can anchor even inside the duplicate window");
         // A late mining line must not be replayed after a later compression.
         var reorder = new LiveMiningHold();
         reorder.Configure("A", 42, now);

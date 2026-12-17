@@ -47,6 +47,23 @@ internal sealed class LiveMiningHold
                 // Never let that stale warning overwrite confirmed newer activity.
                 if (state.Events.Any(e => e.Utc > item.Utc)) return;
                 if (state.Full && item.Utc <= state.Started) return;
+                // Two strip miners can report the same full hold independently.
+                // A second warning can arrive a second later, even after the
+                // pilot compressed. Keep the existing full anchor and its
+                // compression deltas when no new mining has followed them.
+                if (state.Full && item.Utc - state.Started <= TimeSpan.FromSeconds(5))
+                {
+                    var lastCompression = state.Events.FindLastIndex(e => e.Kind == "compress");
+                    if (lastCompression >= 0)
+                    {
+                        var compressed = state.Events[lastCompression];
+                        var delay = item.Utc - compressed.Utc;
+                        if (delay >= TimeSpan.Zero && delay <= TimeSpan.FromSeconds(2) &&
+                            !state.Events.Skip(lastCompression + 1).Any(e => e.Kind == "mined") &&
+                            !state.Events.Any(e => e.Kind == "mined" && e.Utc > compressed.Utc))
+                            return;
+                    }
+                }
                 // Timestamps are only precise to a second. If compression was
                 // delivered before its matching full warning, retain the successful
                 // compression and any subsequent same-second pulls instead of
