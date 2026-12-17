@@ -47,8 +47,35 @@ internal sealed class LiveMiningHold
                 // Never let that stale warning overwrite confirmed newer activity.
                 if (state.Events.Any(e => e.Utc > item.Utc)) return;
                 if (state.Full && item.Utc <= state.Started) return;
+                // Two strip miners can report the same full hold independently.
+                // A second warning can arrive a second later, even after the
+                // pilot compressed. Keep the existing full anchor and its
+                // compression deltas when no new mining has followed them.
+                if (state.Full && item.Utc - state.Started <= TimeSpan.FromSeconds(5))
+                {
+                    var lastCompression = state.Events.FindLastIndex(e => e.Kind == "compress");
+                    if (lastCompression >= 0)
+                    {
+                        var compressed = state.Events[lastCompression];
+                        var delay = item.Utc - compressed.Utc;
+                        if (delay >= TimeSpan.Zero && delay <= TimeSpan.FromSeconds(2) &&
+                            !state.Events.Skip(lastCompression + 1).Any(e => e.Kind == "mined") &&
+                            !state.Events.Any(e => e.Kind == "mined" && e.Utc > compressed.Utc))
+                            return;
+                    }
+                }
+                // Timestamps are only precise to a second. If compression was
+                // delivered before its matching full warning, retain the successful
+                // compression and any subsequent same-second pulls instead of
+                // pinning the estimate at capacity again.
+                int compressionIndex = state.Events.FindIndex(e =>
+                    e.Kind == "compress" && e.Utc == item.Utc);
+                var afterCompression = compressionIndex < 0
+                    ? Array.Empty<HoldLogEvent>()
+                    : state.Events.Skip(compressionIndex).Where(e => e.Utc == item.Utc).ToArray();
                 state.Full = true; state.Anchor = "Full notification"; state.Started = item.Utc;
-                state.Events.Clear(); state.Overflow = false; return;
+                state.Events.Clear(); state.Events.AddRange(afterCompression);
+                state.Overflow = false; return;
             }
             if (item.Kind is not ("mined" or "compress") || item.Units <= 0 || string.IsNullOrWhiteSpace(item.Ore)) return;
             // Deduplicate replayed compression notices without suppressing legitimate
@@ -67,7 +94,9 @@ internal sealed class LiveMiningHold
             if (!_pilots.TryGetValue(pilot, out var state) || !double.IsFinite(capacity) || capacity <= 0)
                 return new("Mining", "Capacity unavailable", 0, "#829C9F", "Refresh the pilot's ship and skills.");
             double used = state.Full ? capacity : 0; bool missing = state.Overflow;
-            foreach (var item in state.Events)
+            // Replay distinct timestamps in game-log order; preserve arrival
+            // order within the same second for independent laser/compression events.
+            foreach (var item in state.Events.OrderBy(e => e.Utc))
             {
                 var v = volumes(item.Ore);
                 bool valid = double.IsFinite(v.Raw) && v.Raw > 0;

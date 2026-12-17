@@ -1,3 +1,9 @@
+# EVE Command Center v3.8.17
+
+- **Mining hold recovery.** Preserve successful compression when a full-hold warning shares its log timestamp. Ignore a narrowly timed second warning after compression when there has been no intervening mining, while retaining genuine new full warnings.
+- **Ordered replay.** Apply distinct log timestamps in chronological order and keep same-second event order, with duplicate compression protection and pilot isolation.
+- **Regression coverage.** Includes same-second mixed-ore compression and delayed warning sequences from 17 December, plus resumed mining and new full anchors. The hold remains a log-derived estimate; live-client confirmation is still required.
+
 # EVE Command Center v3.8.16
 
 - **RTSS profile application fix.** Close EVE before applying; stop RTSS before modifying its profile, preserve unrelated settings, create a unique backup, restart and verify the requested limiter values on disk. Failed or cancelled operations no longer report success.
