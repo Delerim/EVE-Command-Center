@@ -1,3 +1,9 @@
+# EVE Command Center v3.8.18
+
+- **Corporation Account Ledger.** Use archived ESI observer records for the selected corporation and UTC reporting dates rather than local game logs. Discover unlinked miners independently of contracts; preserve unresolved character IDs and mining volumes even when prices are missing. Historical coverage and observer freshness are displayed; estimates are not proof of debt.
+- **Grouped Moon Ledger.** Toggle grouped or individual miners on each fracture, using existing manual groups, solo overrides and learned accounts. Quantity, volume, ore breakdown and estimated ISK are summed without double-counting local logs.
+- **Regression coverage.** Includes external-to-client miners, multiple observers, date/corporation filtering, unresolved IDs, unavailable prices and grouped totals. Live ESI reconciliation remains required.
+
 # EVE Command Center v3.8.17
 
 - **Mining hold recovery.** Preserve successful compression when a full-hold warning shares its log timestamp. Ignore a narrowly timed second warning after compression when there has been no intervening mining, while retaining genuine new full warnings.

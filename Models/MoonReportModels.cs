@@ -10,6 +10,7 @@ public sealed class MoonReportState
     public Dictionary<long, DateTimeOffset> LedgerNextCheck { get; set; } = new();
     public Dictionary<long, DateTimeOffset> LedgerCheckedUtc { get; set; } = new();
 
+    public long LedgerCorporationId { get; set; }
     public long CycleAnchorStructureId { get; set; }
     public List<EsiCorporationStructure> Structures { get; set; } = new();
     public List<EveAssetItem> FuelAssets { get; set; } = new();
@@ -260,6 +261,7 @@ public sealed class MoonLedgerRowView
     public long CharacterId { get; init; }
     public string CorporationName { get; init; } = "";
     public string CharacterName { get; init; } = "";
+    public string MinerNames { get; init; } = "";
     public long Quantity { get; init; }
     public double VolumeM3 { get; init; }
     public double EstimatedIsk { get; init; }

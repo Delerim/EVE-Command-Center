@@ -522,6 +522,7 @@ public sealed class MiningAggregateRow
     public string Character { get; set; } = "";
     public string Ore { get; set; } = "";
     public double Units { get; set; }
+    public double VolumeM3 { get; set; }
     public double NormalUnits { get; set; }
     public double CriticalUnits { get; set; }
     public int Crits { get; set; }

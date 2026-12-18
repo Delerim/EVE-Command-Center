@@ -123,6 +123,70 @@ public sealed class MoonReportService : IDisposable
 
     public MoonReportSnapshot GetSnapshot() => BuildSnapshot(DateTimeOffset.UtcNow);
 
+    // Account Ledger uses the same archived observer records as Moon Operations.
+    // Date bounds are inclusive UTC calendar dates, not fracture dates or local game-log days.
+    public IReadOnlyList<MiningAggregateRow> GetCorporationMiningRange(long corporationId, DateTime from, DateTime to) =>
+        BuildCorporationMiningRows(_state, corporationId, from, to);
+
+    public DateTime? GetCorporationMiningEarliestDate(long corporationId)
+    {
+        if (corporationId <= 0 || (_state.LedgerCorporationId > 0 && _state.LedgerCorporationId != corporationId)) return null;
+        return _state.LedgerHistory.Values.Where(r => r.RecordedCorporationId == corporationId && r.Quantity > 0)
+            .Select(r => (DateTime?)r.Date.Date).Min();
+    }
+
+    public static IReadOnlyList<MiningAggregateRow> BuildCorporationMiningRows(MoonReportState state, long corporationId, DateTime from, DateTime to)
+    {
+        if (corporationId <= 0 || (state.LedgerCorporationId > 0 && state.LedgerCorporationId != corporationId))
+            return Array.Empty<MiningAggregateRow>();
+        return state.LedgerHistory.Values
+            .Where(r => r.RecordedCorporationId == corporationId && r.Quantity > 0 &&
+                r.Date.Date >= from.Date && r.Date.Date <= to.Date)
+            .GroupBy(r => new { Day = r.Date.Date, r.CharacterId, r.TypeId })
+            .Select(g => new MiningAggregateRow
+            {
+                DayKey = g.Key.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Character = state.CharacterNames.TryGetValue(g.Key.CharacterId, out var name) && !string.IsNullOrWhiteSpace(name)
+                    ? name : $"Character {g.Key.CharacterId}",
+                Ore = g.Select(r => r.OreName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? $"Type {g.Key.TypeId}",
+                Units = g.Sum(r => (double)r.Quantity),
+                VolumeM3 = g.Sum(r => r.VolumeM3)
+            }).OrderBy(r => r.DayKey).ThenBy(r => r.Character, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public static IReadOnlyList<MoonLedgerRowView> GroupLedgerRows(AppSettings settings, IReadOnlyList<EvePilotProfile> pilots,
+        IReadOnlyList<MoonLedgerRowView> rows)
+    {
+        // Use the identical manual/solo/automatic precedence as Account Ledger.
+        var groups = OperationsLedgerService.Build(settings, pilots, rows.Select(r => new MiningAggregateRow
+        {
+            Character = r.CharacterName, Ore = "Moon ledger", Units = 1
+        }).ToArray(), Array.Empty<ContractRow>(), _ => 1m).Rows;
+        var membership = groups.SelectMany(g => g.ActiveCharacters.Select(n => (Name: n, Group: g)))
+            .ToDictionary(x => x.Name, x => x.Group, StringComparer.OrdinalIgnoreCase);
+        return rows.GroupBy(r => membership[r.CharacterName].GroupKey, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var group = membership[g.First().CharacterName];
+                var names = g.Select(r => r.CharacterName).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
+                double zeo = g.Sum(r => r.ZeolitesM3), syl = g.Sum(r => r.SylviteM3),
+                    bit = g.Sum(r => r.BitumensM3), coe = g.Sum(r => r.CoesiteM3);
+                long quantity = g.Sum(r => r.Quantity);
+                double volume = g.Sum(r => r.VolumeM3), isk = g.Sum(r => r.EstimatedIsk);
+                return new MoonLedgerRowView
+                {
+                    CharacterName = group.GroupKind == "UNASSIGNED" ? g.First().CharacterName : group.Group,
+                    MinerNames = string.Join(", ", names),
+                    CorporationName = string.Join(", ", g.Select(r => r.CorporationName).Distinct(StringComparer.OrdinalIgnoreCase)),
+                    Quantity = quantity, VolumeM3 = volume, EstimatedIsk = isk,
+                    ZeolitesM3 = zeo, SylviteM3 = syl, BitumensM3 = bit, CoesiteM3 = coe,
+                    QuantityText = FormatCompact(quantity), VolumeText = FormatM3(volume), IskText = FormatIsk(isk),
+                    OreBreakdown = OreBreakdown(zeo, syl, bit, coe)
+                };
+            }).OrderByDescending(r => r.VolumeM3).ThenBy(r => r.CharacterName, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
     public MoonIntelligenceReport GetIntelligenceReport(string period, DateTimeOffset now, MoonReportSnapshot? existing = null)
     {
         var snapshot = existing ?? BuildSnapshot(now);
@@ -162,6 +226,7 @@ public sealed class MoonReportService : IDisposable
                     "ESI did not return a corporation for the selected character.");
 
             long corporationId = character.CorporationId;
+            _state.LedgerCorporationId = corporationId;
 
             progress?.Report("Loading moon drill schedules...");
             List<EsiMoonExtraction> extractions;
@@ -717,17 +782,14 @@ public sealed class MoonReportService : IDisposable
             EsiTypePublic type = await GetTypeAsync(
                 entry.TypeId, cancellationToken);
             string? family = OreFamily(type.Name);
-            if (family == null)
-                continue;
-
             string dailyKey = string.Join(
                 ":",
                 observerId.ToString(CultureInfo.InvariantCulture),
                 entry.LastUpdated.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
                 family);
             dailyAbsolute.TryGetValue(dailyKey, out double dailyM3);
-            dailyAbsolute[dailyKey] = dailyM3 +
-                entry.Quantity * Math.Max(0, type.Volume);
+            if (family != null)
+                dailyAbsolute[dailyKey] = dailyM3 + entry.Quantity * Math.Max(0, type.Volume);
 
             MoonPullRecord? observedPull = FindOrCreateLedgerPull(
                 observerId, entry.LastUpdated);
@@ -1275,7 +1337,7 @@ public sealed class MoonReportService : IDisposable
                             CharacterName = _state.CharacterNames.TryGetValue(
                                 group.Key.CharacterId, out string? character)
                                 ? character
-                                : "Pilot name unavailable",
+                                : $"Character {group.Key.CharacterId}",
                             Quantity = group.Sum(record => record.Quantity),
                             VolumeM3 = volume,
                             EstimatedIsk = group.Sum(record => record.EstimatedIsk),

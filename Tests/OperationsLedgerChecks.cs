@@ -70,6 +70,35 @@ internal static partial class Program
                 }
             };
 
+        var observerState = new MoonReportState
+        {
+            LedgerCorporationId = 42,
+            CharacterNames = new() { [1] = "Miner One", [99] = "External Corp Miner" },
+            LedgerHistory = new()
+            {
+                ["moon1"] = new() { ObserverId = 10, CharacterId = 99, RecordedCorporationId = 42, TypeId = 1, Date = now.UtcDateTime.Date, Quantity = 100, VolumeM3 = 1000, OreName = "Zeolites" },
+                ["moon2"] = new() { ObserverId = 20, CharacterId = 99, RecordedCorporationId = 42, TypeId = 1, Date = now.UtcDateTime.Date, Quantity = 50, VolumeM3 = 500, OreName = "Zeolites" },
+                ["unknown"] = new() { ObserverId = 20, CharacterId = 123, RecordedCorporationId = 42, TypeId = 1, Date = now.UtcDateTime.Date, Quantity = 7, VolumeM3 = 70, OreName = "Zeolites" },
+                ["other"] = new() { ObserverId = 20, CharacterId = 44, RecordedCorporationId = 43, TypeId = 1, Date = now.UtcDateTime.Date, Quantity = 99, OreName = "Zeolites" },
+                ["old"] = new() { ObserverId = 20, CharacterId = 99, RecordedCorporationId = 42, TypeId = 1, Date = now.UtcDateTime.Date.AddDays(-1), Quantity = 500, OreName = "Zeolites" }
+            }
+        };
+        var observerRows = MoonReportService.BuildCorporationMiningRows(observerState, 42, now.UtcDateTime.Date, now.UtcDateTime.Date);
+        Check(observerRows.Count == 2 && observerRows.Single(r => r.Character == "External Corp Miner").Units == 150 &&
+            observerRows.Any(r => r.Character == "Character 123"), "Corporation observers include unlinked miners, aggregate across moons, preserve unresolved IDs and filter corporation/date");
+        var missingQuote = OperationsLedgerService.Build(settings, pilots, observerRows, Array.Empty<ContractRow>(), _ => 0m);
+        Check(missingQuote.Rows.Count == 2 && missingQuote.Rows.All(r => r.MinedText == "N/A" && r.CoverageText == "N/A") &&
+            missingQuote.Rows.Sum(r => r.MinedVolumeM3) == 1570, "Missing prices preserve all observer miners and volume without claiming coverage");
+        var groupedMoon = MoonReportService.GroupLedgerRows(settings, pilots, new MoonLedgerRowView[]
+        {
+            new() { CharacterId = 1, CharacterName = "Miner One", CorporationName = "Corp", Quantity = 10, VolumeM3 = 100, EstimatedIsk = 20 },
+            new() { CharacterId = 99, CharacterName = "External Corp Miner", CorporationName = "Corp", Quantity = 15, VolumeM3 = 150, EstimatedIsk = 30 },
+            new() { CharacterId = 2, CharacterName = "Miner Two", CorporationName = "Corp", Quantity = 5, VolumeM3 = 50, EstimatedIsk = 10 }
+        });
+        Check(groupedMoon.Count == 2 && groupedMoon.Single(r => r.CharacterName == "Niko Fleet").Quantity == 25 &&
+            groupedMoon.Sum(r => r.VolumeM3) == 300 && groupedMoon.Sum(r => r.EstimatedIsk) == 60,
+            "Moon grouping reuses account overrides and preserves quantity, volume and value");
+
         var mining =
             new[]
             {
@@ -213,7 +242,7 @@ internal static partial class Program
         Check(
             manual.CoverageText == "100.0%" &&
             summary.UncontractedValue == 500m,
-            "Uncontracted estimate counts only locally recorded mining gaps");
+            "Uncontracted estimate counts only recorded mining gaps");
 
         Check(
             OperationsLedgerRow.FormatIsk(

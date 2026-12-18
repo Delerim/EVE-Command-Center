@@ -6,13 +6,18 @@ public sealed class OperationsLedgerRow
     public string Group { get; init; } = "";
     public string GroupKind { get; init; } = "";
     public string Characters { get; init; } = "";
+    public IReadOnlyList<string> ActiveCharacters { get; init; } = Array.Empty<string>();
+    public double MinedUnits { get; init; }
+    public double MinedVolumeM3 { get; init; }
+    public double UnpricedUnits { get; init; }
+    public string MinedVolumeText => MinedVolumeM3 > 0 ? $"{MinedVolumeM3:N0}" : "-";
     public decimal MinedBuybackValue { get; init; }
     public decimal ContractedBackValue { get; init; }
     public int BuybackContracts { get; init; }
     public DateTimeOffset? LastBuyback { get; init; }
 
     public bool HasMiningData =>
-        MinedBuybackValue > 0;
+        MinedBuybackValue > 0 && UnpricedUnits == 0;
 
     public decimal DifferenceValue =>
         MinedBuybackValue -
@@ -26,7 +31,8 @@ public sealed class OperationsLedgerRow
             : null;
 
     public string MinedText =>
-        FormatIsk(MinedBuybackValue);
+        UnpricedUnits > 0 ? (MinedBuybackValue > 0 ? FormatIsk(MinedBuybackValue) + " (partial)" : "N/A") :
+        MinedUnits <= 0 ? "N/A" : FormatIsk(MinedBuybackValue);
 
     public string ContractedBackText =>
         FormatIsk(ContractedBackValue);

@@ -36,6 +36,7 @@ public partial class ContractsWindow : Window
         ToleranceBox.Text = Service.State.TolerancePercent.ToString(CultureInfo.InvariantCulture);
         AlertsCheck.IsChecked = Service.State.NotificationsEnabled;
         Service.Changed += Render;
+        _operations.Moons.Refreshed += MoonLedgerRefreshed;
         EmbeddedModuleHost.RefreshWhenVisible(this, Render);
         ContractTabs.SelectionChanged += (_,e) => {
             if (ReferenceEquals(e.OriginalSource,ContractTabs) &&
@@ -48,7 +49,16 @@ public partial class ContractsWindow : Window
             try { await LoadPilotsAsync(); Render(); }
             catch (Exception ex) { StatusText.Text = ex.Message; }
         };
-        Closed += (_, _) => { _closed = true; Service.Changed -= Render; _lifetime.Cancel(); };
+        Closed += (_, _) => { _closed = true; Service.Changed -= Render; _operations.Moons.Refreshed -= MoonLedgerRefreshed; _lifetime.Cancel(); };
+    }
+    private void MoonLedgerRefreshed()
+    {
+        if (_closed) return;
+        _ = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!_closed && (ContractTabs.SelectedItem as TabItem)?.Header?.ToString() == "ACCOUNT LEDGER")
+                _ = RenderAccountLedgerAsync();
+        }));
     }
     private async Task LoadPilotsAsync(long preferred = 0)
     {
@@ -501,7 +511,7 @@ public partial class ContractsWindow : Window
                 AccountPeriodName);
 
         IReadOnlyList<MiningAggregateRow> mining =
-            _ledgerRows?.Invoke(start.Date,end.AddDays(-1).Date) ?? stats.GetMiningHistoryRange(start.Date,end.AddDays(-1).Date);
+            _ledgerRows?.Invoke(start.Date,end.AddDays(-1).Date) ?? _operations.Moons.GetCorporationMiningRange(Service.State.CorporationId,start.Date,end.AddDays(-1).Date);
 
         string[] ores =
             mining
@@ -536,9 +546,7 @@ public partial class ContractsWindow : Window
                         100) /
                     100.0;
 
-                return (decimal)Math.Max(
-                    0,
-                    market * rate);
+                return double.IsFinite(market) ? (decimal)Math.Max(0, market * rate) : 0m;
             }
 
             IReadOnlyList<ContractRow> qualifyingBuybacks =
@@ -571,23 +579,22 @@ public partial class ContractsWindow : Window
                             key,
                             StringComparison.OrdinalIgnoreCase));
 
-            AccountMinedText.Text =
-                OperationsLedgerRow.FormatIsk(
-                    summary.MinedBuybackValue);
+            bool unpriced = summary.Rows.Any(r => r.UnpricedUnits > 0);
+            bool hasMining = summary.Rows.Any(r => r.MinedUnits > 0);
+            AccountMinedText.Text = !hasMining || (unpriced && summary.MinedBuybackValue == 0) ? "N/A" :
+                OperationsLedgerRow.FormatIsk(summary.MinedBuybackValue) + (unpriced ? " (partial)" : "");
 
             AccountContractedText.Text =
                 OperationsLedgerRow.FormatIsk(
                     summary.ContractedBackValue);
 
-            AccountGapText.Text =
-                OperationsLedgerRow.FormatIsk(
-                    summary.UncontractedValue);
+            AccountGapText.Text = !hasMining || unpriced ? "N/A" : OperationsLedgerRow.FormatIsk(summary.UncontractedValue);
 
             AccountGapDetailText.Text =
                 summary.OverRecordedValue > 0
                     ? OperationsLedgerRow.FormatIsk(
                           summary.OverRecordedValue) +
-                      " contracted above locally recorded mining"
+                      " contracted above recorded moon mining"
                     : "Tracked mining not yet represented by qualifying buybacks";
 
             AccountCountText.Text =
@@ -614,9 +621,16 @@ public partial class ContractsWindow : Window
                 $"{AccountPeriodName.ToUpperInvariant()} | " +
                 $"{start:dd MMM yyyy} - " +
                 $"{end.AddDays(-1):dd MMM yyyy} | " +
-                $"{miners:N0} miners/sellers";
+                $"{miners:N0} miners/sellers | ESI moon ledger";
+            if (_ledgerRows == null)
+            {
+                var earliest = _operations.Moons.GetCorporationMiningEarliestDate(Service.State.CorporationId);
+                AccountReportTitle.Text += earliest.HasValue ? $" | First saved mining {earliest:dd MMM yyyy}" : " | No corporation mining history available";
+                if (!earliest.HasValue || earliest.Value > start.Date) AccountReportTitle.Text += " | Historical coverage incomplete or unverified";
+                AccountReportTitle.Text += " | " + _operations.Moons.LedgerFreshness;
+            }
 
-            int missingPrices = ores.Count(ore => !stats.TryGetMiningQuote(ore,out var quote) || !quote.IsAvailable);
+            int missingPrices = ores.Count(ore => UnitPrice(ore) <= 0);
             if (missingPrices > 0) AccountReportTitle.Text += $" | {missingPrices} ore prices unavailable; estimates incomplete";
             RefreshAccountEditor(
                 settings,
