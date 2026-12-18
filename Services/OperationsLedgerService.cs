@@ -214,6 +214,10 @@ public static class OperationsLedgerService
             return "UNASSIGNED";
         }
 
+        var minedUnits = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var minedVolumes = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var unpricedUnits = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
         var minedByGroup =
             new Dictionary<string, decimal>(
                 StringComparer.OrdinalIgnoreCase);
@@ -248,6 +252,10 @@ public static class OperationsLedgerService
                     0m,
                     buybackUnitPrice(
                         row.Ore));
+
+            minedUnits[key] = minedUnits.GetValueOrDefault(key) + row.Units;
+            minedVolumes[key] = minedVolumes.GetValueOrDefault(key) + row.VolumeM3;
+            if (unit <= 0) unpricedUnits[key] = unpricedUnits.GetValueOrDefault(key) + row.Units;
 
             decimal value =
                 (decimal)row.Units *
@@ -334,6 +342,7 @@ public static class OperationsLedgerService
                             : new HashSet<string>(
                                 StringComparer.OrdinalIgnoreCase);
 
+                    string[] activeCharacters = members.ToArray();
                     if (key.StartsWith(
                             "manual:",
                             StringComparison.OrdinalIgnoreCase))
@@ -375,6 +384,10 @@ public static class OperationsLedgerService
                                     name =>
                                         name,
                                     StringComparer.OrdinalIgnoreCase)),
+                        ActiveCharacters = activeCharacters,
+                        MinedUnits = minedUnits.GetValueOrDefault(key),
+                        MinedVolumeM3 = minedVolumes.GetValueOrDefault(key),
+                        UnpricedUnits = unpricedUnits.GetValueOrDefault(key),
                         MinedBuybackValue =
                             minedByGroup.GetValueOrDefault(key),
                         ContractedBackValue =

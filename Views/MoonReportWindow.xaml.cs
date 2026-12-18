@@ -55,7 +55,7 @@ public partial class MoonReportWindow : Window
         _service.Refreshed += OnBackgroundRefresh;
         _drillTimer.Tick += (_, _) => { if (DrillScheduleTab.IsSelected && !EmbeddedModuleHost.IsInactive(this)) RefreshDrillSchedule(); };
         _drillTimer.Start();
-        MoonTabs.SelectionChanged += (_, _) => { if (DrillScheduleTab.IsSelected) RefreshDrillSchedule(); if (IntelligenceTab.IsSelected) RenderIntelligence(); };
+        MoonTabs.SelectionChanged += (_, _) => { if (DrillScheduleTab.IsSelected) RefreshDrillSchedule(); if (IntelligenceTab.IsSelected) RenderIntelligence(); if (LedgerPullCombo?.SelectedItem is MoonLedgerPullView pull) ShowLedgerPull(pull); };
         DesktopAlertsCheck.IsChecked = _service.DesktopNotificationsEnabled;
         Loaded += Window_Loaded;
         Closed += Window_Closed;
@@ -722,8 +722,14 @@ public partial class MoonReportWindow : Window
     private void ShowLedgerPull(MoonLedgerPullView? pull)
     {
         if (LedgerGrid == null) return;
-        LedgerGrid.ItemsSource = pull?.Rows ?? Array.Empty<MoonLedgerRowView>();
-        LedgerMinerCountText.Text = (pull?.Rows.Count ?? 0).ToString("N0");
+        var rows = pull?.Rows ?? Array.Empty<MoonLedgerRowView>();
+        bool grouped = LedgerGroupCheck?.IsChecked == true;
+        var settings = (System.Windows.Application.Current as App)?.OperationsSettings?.Settings;
+        var displayed = grouped && settings != null ? MoonReportService.GroupLedgerRows(settings, _pilots, rows) : rows;
+        LedgerGrid.ItemsSource = displayed;
+        LedgerMembersColumn.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
+        int miners = rows.Select(r => r.CharacterId).Distinct().Count();
+        LedgerMinerCountText.Text = grouped && settings != null ? $"{displayed.Count:N0} groups / {miners:N0} pilots" : miners.ToString("N0");
         LedgerTotalM3Text.Text = MoonReportService.FormatM3(pull?.TotalM3 ?? 0);
         LedgerTotalIskText.Text = CompactIsk(pull?.TotalIsk ?? 0);
         LedgerStatusText.Text = pull == null
@@ -735,6 +741,12 @@ public partial class MoonReportWindow : Window
                     : "STANDARD PULL";
         LedgerStatusText.Foreground = Brush(
             pull?.JackpotObserved == true ? "#FFD166" : "#8FB2B5");
+    }
+
+    private void LedgerGrouping_Changed(object sender, RoutedEventArgs e)
+    {
+        if (LedgerGrid != null && LedgerPullCombo != null)
+            ShowLedgerPull(LedgerPullCombo.SelectedItem as MoonLedgerPullView);
     }
 
     private void LedgerMoon_Changed(
