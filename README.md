@@ -25,6 +25,10 @@ Upgrading: close the app and replace its executable. Keep your settings JSON fil
 - Desktop moon alerts for low fuel and drills without an extraction scheduled. Moon and contract monitoring runs in the background while Command Center is running, even when their windows are closed.
 - Dark teal interface, configurable overlays, translated settings, and per-character controls.
 
+Client switching: open **Settings → Hotkeys → Switch clients (cycle all)** to bind Next client and Previous client. For mining hold evidence, `LOG` is anchored, `LOG?` is incomplete, `ESI` is a cached inventory, `OLD` is stale, and `?` is unavailable. The FPS Limiter diagnostics show requested limits, the profile on disk, and sampled FPS independently.
+
+Cloud companion: [desktop/cloud integration boundary](https://github.com/Delerim/EVE-Command-Center-Cloud/blob/main/docs/06_WINDOWS_AGENT_SYNC.md). Local mining and client controls remain desktop-only; sending desktop data is not enabled.
+
 Contracts: open CONTRACTS in the fleet overview, reconnect a corporation-data toon to grant the required scopes, then choose USE TOON / REFRESH. The first successful refresh establishes a notification baseline; later new contracts generate alerts. [Contract checks and permissions](docs/contracts.md).
 
 ## Build

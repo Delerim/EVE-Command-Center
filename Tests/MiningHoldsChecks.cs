@@ -79,10 +79,12 @@ internal static partial class Program
             tracker.Record(new("A", now.AddSeconds(seconds), kind, "Ore", units), now.AddSeconds(seconds));
         Add("mined", 100);
         Check(tracker.Present("A", 10000, Volumes).Percent == 10, "Live mining adds physical volume");
+        Check(tracker.Present("A", 10000, Volumes).EvidenceTag == "LOG?", "Unanchored session estimate is visible");
         Add("compress", 100);
         Check(Math.Abs(tracker.Present("A", 10000, Volumes).Percent - .1) < .0001, "Compression replaces raw volume with compressed volume");
         Add("full", seconds: 2);
         Check(tracker.Present("A", 10000, Volumes).Percent == 100, "Full notification anchors to actual ship capacity");
+        Check(tracker.Present("A", 10000, Volumes).EvidenceTag == "LOG", "Full anchor raises evidence confidence without claiming live inventory");
         Add("compress", 100, seconds: 3);
         Check(Math.Abs(tracker.Present("A", 10000, Volumes).Percent - 90.1) < .0001, "Compression reduces an anchored full hold");
         // Regression: a miner hits 100%, compresses in space, and restarts its
@@ -356,9 +358,9 @@ internal static partial class Program
         Check(!MiningHoldSnapshots.ReadAsync(ship, assets, now, Type).GetAwaiter().GetResult().Complete,
             "Ship absent from snapshot cannot be declared an empty fleet hangar");
         var unknown = MiningHoldSnapshots.Present("Fleet", new(), now);
-        Check(unknown.VolumeText == "Unavailable", "Unobserved Orca fleet hold is not reported empty");
+        Check(unknown.VolumeText == "Unavailable" && unknown.EvidenceTag == "?", "Unobserved Orca fleet hold is not reported empty");
         var stale = MiningHoldSnapshots.Present("Fleet", new() {Complete=true, UsedM3=100, BaseCapacityM3=40000, ObservedUtc=now.AddHours(-1)}, now);
-        Check(stale.VolumeText.StartsWith("Old:") && stale.Accent == "#829C9F", "Stale fleet inventory remains visibly stale");
+        Check(stale.VolumeText.StartsWith("Old:") && stale.Accent == "#829C9F" && stale.EvidenceTag == "OLD", "Stale fleet inventory remains visibly stale");
         if (render == null) return;
 
         var window = CheckCharacterOverview();

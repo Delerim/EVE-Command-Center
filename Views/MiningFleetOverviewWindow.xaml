@@ -63,6 +63,7 @@
                                                                 <Button.Style><Style TargetType="Button"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding CanReset}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Button.Style>
                                                             </Button>
                                                             <TextBlock Text="{Binding Label}" Width="31" FontSize="9" Foreground="#9ABCB9" />
+                                                            <TextBlock Text="{Binding EvidenceTag}" MinWidth="25" Margin="0,0,3,0" FontSize="8" FontWeight="SemiBold" Foreground="#A5B9C1" />
                                                             <TextBlock Text="{Binding VolumeText}" FontSize="9" Foreground="#C6E0DB" TextAlignment="Right" />
                                                         </DockPanel>
                                                         <ProgressBar Value="{Binding Percent}" Maximum="100" Height="3" Margin="0,2,0,0" Foreground="{Binding Accent}" Background="#294044" BorderThickness="0" />

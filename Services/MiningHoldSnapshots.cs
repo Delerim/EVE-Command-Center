@@ -39,7 +39,7 @@ internal static class MiningHoldSnapshots
         }
         return await Hold(flag, capacityAttribute);
     }
-    internal sealed record Row(string Label, string VolumeText, double Percent, string Accent, string Detail, string ResetPilot = "")
+    internal sealed record Row(string Label, string VolumeText, double Percent, string Accent, string Detail, string ResetPilot = "", string EvidenceTag = "?")
     { public bool CanReset => !string.IsNullOrWhiteSpace(ResetPilot); }
     internal static Row Present(string label, EveShipHoldSnapshot hold, DateTimeOffset now, bool adjustedCapacity = false)
     {
@@ -53,6 +53,7 @@ internal static class MiningHoldSnapshots
             $"{label}: {(known ? $"{hold.UsedM3:N1} / {hold.BaseCapacityM3:N1} m\u00b3 capacity" : "Unknown volume")}\n" +
             (hold.ObservedUtc == default ? "No asset snapshot. " : $"Asset snapshot dated {hold.ObservedUtc.ToLocalTime():dd MMM HH:mm}. ") +
             "ESI-cached, not live. " + (adjustedCapacity ? "Capacity includes pilot skill bonuses.\n" : "Capacity excludes skill and fitting bonuses.\n") + hold.Detail +
-            (fraction > 1 ? "\nVolume exceeds base capacity; this does not imply the in-game hold is full." : ""));
+            (fraction > 1 ? "\nVolume exceeds base capacity; this does not imply the in-game hold is full." : ""),
+            EvidenceTag: !known ? "?" : stale ? "OLD" : "ESI");
     }
 }

@@ -1,3 +1,10 @@
+# EVE Command Center v3.8.20
+
+- **Client switching.** Settings → Hotkeys → Switch clients (cycle all) now exposes the existing global next/previous bindings, keyboard/mouse capture, conflict checking, search and shortcuts to group and quick-switch settings. Existing bindings remain unchanged.
+- **Mining hold confidence.** Compact source labels distinguish anchored log estimates (LOG), unanchored or incomplete log estimates (LOG?), cached ESI inventory (ESI), stale snapshots (OLD) and unavailable evidence (?). No change to compression calculations or reset behavior.
+- **RTSS diagnostics.** Compare configured foreground/background caps with the actual profile on disk and individual measured FPS samples. Clearly mark missing samples, unlimited foreground, above-cap readings and the limitations of a single measurement.
+- **Regression coverage.** Test source evidence, configured vs measured RTSS assessment and existing hotkey persistence. Windows build checks do not prove real-client overlay or RTSS behavior; verify on your live fleet.
+
 # EVE Command Center v3.8.19
 
 - **Corporation Account Ledger reconciliation.** Flag mining-only and buyback-only groups, ungrouped miners, unresolved character IDs, missing ore quotes and unpriced volume. Filter to review groups without additional ESI requests.

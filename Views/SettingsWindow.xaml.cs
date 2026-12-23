@@ -324,6 +324,8 @@ public partial class SettingsWindow : Window
             TxtProfileCycleForward.Text = S.ProfileCycleForwardHotkey;
             TxtProfileCycleBackward.Text = S.ProfileCycleBackwardHotkey;
             TxtQuickSwitchHotkey.Text = S.QuickSwitchHotkey;
+            TxtGlobalCycleForward.Text = S.GlobalCycleForwardHotkey;
+            TxtGlobalCycleBackward.Text = S.GlobalCycleBackwardHotkey;
             ChkBroadcastHud.IsChecked = S.ShowBroadcastKeyHud;
             ChkAutoSoloAudio.IsChecked = S.AutoSoloClientAudio;
             TxtMinimizeDelay.Text = S.MinimizeDelay.ToString();
@@ -697,7 +699,7 @@ public partial class SettingsWindow : Window
     private static string GetWikiContentEnglish(string panelName) => panelName switch
     {
         "General" => "Overview and client controls: hotkey scope, startup behaviour, audio solo and cycling. Choose Mining or Preview in the overview toolbar. Separate preview windows are no longer used.",
-        "Hotkeys" => "Assign a key to an EVE client. Shared keys cycle between their assigned clients. Suspending hotkeys does not stop data collection.",
+        "Hotkeys" => "Set next/previous client to cycle all tracked EVE clients, or assign a key to an individual pilot. Shared keys cycle assigned clients. Suspending hotkeys does not stop data collection.",
         "Groups" => "Create named cycling groups and drag their character pills to set the switching order.",
         "Alerts" => "Choose which events produce alerts, sounds and overview badges. Mining alarms can also be muted per pilot on the overview.",
         "Sounds" => "Set alert sound volume and per-client EVE audio volume. Auto-solo follows the active EVE client.",
@@ -1029,6 +1031,9 @@ public partial class SettingsWindow : Window
             ["TxtHideCropsHotkey"] = TxtHideCropsHotkey.Text,
             ["TxtProfileCycleForward"] = TxtProfileCycleForward.Text,
             ["TxtProfileCycleBackward"] = TxtProfileCycleBackward.Text,
+            ["TxtQuickSwitchHotkey"] = TxtQuickSwitchHotkey.Text,
+            ["TxtGlobalCycleForward"] = TxtGlobalCycleForward.Text,
+            ["TxtGlobalCycleBackward"] = TxtGlobalCycleBackward.Text,
             ["TxtCharSelectFwd"] = TxtCharSelectFwd.Text,
             ["TxtCharSelectBwd"] = TxtCharSelectBwd.Text,
         };

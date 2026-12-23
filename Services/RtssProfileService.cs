@@ -24,6 +24,34 @@ public static class RtssProfileService
         output.AppendLine("RTSS version: " + FileVersionInfo.GetVersionInfo(Path.Combine(dir, "RTSS.exe")).FileVersion);
         output.AppendLine("RTSS running: " + (Process.GetProcessesByName("RTSS").Length > 0));
         output.AppendLine("Path: " + dir);
+        output.AppendLine($"Requested: foreground {(activeFps == 0 ? "unlimited" : activeFps + " FPS")} · background {idleFps} FPS · delay {delayMs} ms");
+        var profilePath = Path.Combine(dir, ProfileDirName, ProfileFileName);
+        try
+        {
+            output.AppendLine("EVE profile on disk: " + (!File.Exists(profilePath) ? "missing; apply the profile" :
+                ProfileMatches(File.ReadAllText(profilePath), idleFps, activeFps, delayMs) ? "matches requested limits" :
+                "DIFFERS from requested limits; review and apply the profile"));
+        }
+        catch (Exception ex) { output.AppendLine("EVE profile on disk: unavailable (" + ex.Message + ")"); }
+        output.AppendLine("\nObserved FPS (single RTSS reading; not proof of enforcement):");
+        var samples = RtssMemoryReader.GetAllFps();
+        var foreground = EveCommandCenter.Interop.User32.GetForegroundWindow();
+        EveCommandCenter.Interop.User32.GetWindowThreadProcessId(foreground, out uint foregroundPid);
+        var clients = Process.GetProcessesByName("exefile");
+        if (clients.Length == 0) output.AppendLine("No running EVE clients; reopen EVE to verify.");
+        foreach (var process in clients)
+        {
+            using (process)
+            {
+                var active = process.Id == foregroundPid;
+                var fps = samples.TryGetValue(process.Id, out double sample) ? sample : double.NaN;
+                var measured = double.IsFinite(fps) && fps > 0 ? $"{fps:F1} FPS" : "no sample";
+                var cap = active ? activeFps : idleFps;
+                output.AppendLine($"PID {process.Id}: {(active ? "foreground" : "background")} | {measured} | cap {(cap == 0 ? "unlimited" : cap + " FPS")} | {DescribeSample(fps, cap)}");
+            }
+        }
+        output.AppendLine("Settings may put every EVE client in the background. Allow the configured delay and rerun diagnostics after focus settles. An above-cap sample is a review signal, not a confirmed limiter fault.");
+        output.AppendLine("\nRaw Framerate configuration:");
         foreach (var name in new[] { "Global", "Global.cfg", ProfileFileName })
         {
             var path = Path.Combine(dir, ProfileDirName, name);
@@ -41,20 +69,16 @@ public static class RtssProfileService
             }
             catch (Exception ex) { output.AppendLine(ex.Message); }
         }
-        output.AppendLine($"\nRequested: foreground {activeFps} (0 = unlimited), background {idleFps}, delay {delayMs} ms");
-        var samples = RtssMemoryReader.GetAllFps();
-        var foreground = EveCommandCenter.Interop.User32.GetForegroundWindow();
-        EveCommandCenter.Interop.User32.GetWindowThreadProcessId(foreground, out uint foregroundPid);
-        foreach (var process in Process.GetProcessesByName("exefile"))
-        {
-            using (process)
-            {
-                var active = process.Id == foregroundPid;
-                var measured = samples.TryGetValue(process.Id, out double fps) && fps > 0 ? $"{fps:F1} FPS" : "no sample";
-                output.AppendLine($"PID {process.Id}: {(active ? "foreground" : "background")} | {measured} | target {(active ? activeFps : idleFps)}");
-            }
-        }
         return output.ToString();
+    }
+
+    internal static string DescribeSample(double fps, int cap)
+    {
+        if (!double.IsFinite(fps) || fps <= 0) return "unavailable";
+        if (cap <= 0) return "unlimited";
+        return fps > cap + Math.Max(2, cap * .1)
+            ? "above requested cap; recheck"
+            : "not above cap within tolerance";
     }
 
     public static bool IsInstalled()
