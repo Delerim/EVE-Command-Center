@@ -12,6 +12,11 @@ internal static partial class Program
         Check(RtssMemoryReader.CalculateFps(0, 0, 0, 50000) == 20, "RTSS instantaneous fallback");
         Check(RtssMemoryReader.CalculateFps(0, 0, 0, 0) == 0, "RTSS absent sample");
         Check(RtssMemoryReader.CalculateFps(uint.MaxValue - 499, 500, 15, 0) == 15, "RTSS timestamp rollover");
+        Check(RtssProfileService.DescribeSample(double.NaN, 15) == "unavailable", "No RTSS sample cannot verify a cap");
+        Check(RtssProfileService.DescribeSample(165, 0) == "unlimited", "Unlimited foreground has no target cap");
+        Check(RtssProfileService.DescribeSample(16, 15).StartsWith("not above"), "Small FPS variation tolerated");
+        Check(RtssProfileService.DescribeSample(24, 15).StartsWith("above"), "Large observed FPS overage flagged for review");
+        Check(RtssProfileService.DescribeSample(30, 144).StartsWith("not above"), "FPS below a cap is not a limiter fault");
         var original = "[OSD]\r\nEnableOSD=1\r\n[Framerate]\r\nLimit=20\r\nPassiveWait=1\r\n[Hooking]\r\nHookDirectDraw=0\r\n";
         var merged = RtssProfileService.MergeLimiterSettings(original, 15, 0, 250);
         Check(RtssProfileService.ProfileMatches(merged, 15, 0, 250), "Merged RTSS profile matches requested limiter");

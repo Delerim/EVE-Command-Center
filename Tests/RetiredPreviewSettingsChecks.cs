@@ -11,7 +11,7 @@ internal static partial class Program
 {
     private static void CheckRetiredPreviewSettings(string? render = null)
     {
-        var settings = new AppSettings { GlobalCycleForwardHotkey = "^F12", AutoLaunchCharacterOverview = true };
+        var settings = new AppSettings { GlobalCycleForwardHotkey = "^F12", GlobalCycleBackwardHotkey = "^F11", AutoLaunchCharacterOverview = true };
         settings.Profiles["Default"].PerClientAudioVolume["Pilot"] = 42;
         var old = JsonNode.Parse(JsonSerializer.Serialize(AhkConfigRoot.FromAppSettings(settings)))!;
         var globals = old["global_Settings"]!;
@@ -22,7 +22,7 @@ internal static partial class Program
         old["_Profiles"]!["Default"]!["Secondary Thumbnails"] = new JsonObject {
             ["Pilot"] = new JsonObject { ["enabled"] = 1, ["x"] = 500 } };
         var migrated = JsonSerializer.Deserialize<AhkConfigRoot>(old.ToJsonString())!.ToAppSettings();
-        Check(migrated.GlobalCycleForwardHotkey == "^F12" && migrated.AutoLaunchCharacterOverview &&
+        Check(migrated.GlobalCycleForwardHotkey == "^F12" && migrated.GlobalCycleBackwardHotkey == "^F11" && migrated.AutoLaunchCharacterOverview &&
             migrated.Profiles["Default"].PerClientAudioVolume["Pilot"] == 42,
             "Legacy preview fields load without losing current hotkeys, startup preferences or audio");
         var saved = JsonSerializer.Serialize(AhkConfigRoot.FromAppSettings(migrated));

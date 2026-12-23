@@ -1314,6 +1314,7 @@ public partial class MiningFleetOverviewWindow : Window
                         // ESI unavailable: use the log estimate with explicit warning.
                         holdRows.Add(logged with {
                             ResetPilot = character,
+                            EvidenceTag = isOrca && logged.EvidenceTag == "LOG" ? "LOG?" : logged.EvidenceTag,
                             Detail = logged.Detail + (isOrca
                                 ? "\nOrca transfers from other ships are not logged. " +
                                   "No usable ESI mining-hold snapshot is available."

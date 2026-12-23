@@ -470,6 +470,26 @@
                 <StackPanel x:Name="PanelHotkeys" Visibility="Collapsed">
                     <TextBlock Text="{DynamicResource L.Hk.Title}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,4"/>
                     <TextBlock Text="{DynamicResource L.Hk.Subtitle}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12"/>
+                    <GroupBox Header="Switch clients (cycle all)">
+                        <StackPanel>
+                            <TextBlock Text="Cycle through all tracked EVE clients, independent of the current group or profile. Click the keyboard button to capture a key or mouse button." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,3">
+                                <Label Content="Next client" Width="140"/>
+                                <TextBox x:Name="TxtGlobalCycleForward" Width="120" TextChanged="OnGeneralChanged" GotFocus="OnHotkeyFieldGotFocus" LostFocus="OnHotkeyFieldLostFocus" AutomationProperties.Name="Next client hotkey"/>
+                                <Button Content="⌨" Style="{StaticResource IconBtn}" Click="OnCaptureHotkey" Tag="TxtGlobalCycleForward" Margin="4,0,0,0" ToolTip="Capture next client hotkey"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,3">
+                                <Label Content="Previous client" Width="140"/>
+                                <TextBox x:Name="TxtGlobalCycleBackward" Width="120" TextChanged="OnGeneralChanged" GotFocus="OnHotkeyFieldGotFocus" LostFocus="OnHotkeyFieldLostFocus" AutomationProperties.Name="Previous client hotkey"/>
+                                <Button Content="⌨" Style="{StaticResource IconBtn}" Click="OnCaptureHotkey" Tag="TxtGlobalCycleBackward" Margin="4,0,0,0" ToolTip="Capture previous client hotkey"/>
+                            </StackPanel>
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Content="Quick-switch wheel &amp; scope" Tag="General" Click="NavButton_Click" Padding="8,3" Margin="0,0,6,4"/>
+                                <Button Content="Group cycling" Tag="Groups" Click="NavButton_Click" Padding="8,3" Margin="0,0,6,4"/>
+                            </WrapPanel>
+                            <TextBlock Text="Shared group-cycle bindings take precedence over cycle-all. Clear a field to unbind it." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" FontSize="10" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </GroupBox>
                     <GroupBox Header="{DynamicResource L.Hk.IndividualHeader}">
                         <StackPanel>
                             <ListView x:Name="LvHotkeys" Height="200"
@@ -828,7 +848,8 @@
                     </GroupBox>
                     <GroupBox Header="RTSS diagnostics">
                         <StackPanel>
-                            <Button Content="Run FPS diagnostics" Click="OnRunRtssDiagnostics" HorizontalAlignment="Left" Padding="10,5"/>
+                            <TextBlock Text="Compare your requested caps, the profile on disk, and the FPS observed from each running client. This check is read-only." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <Button Content="Check configured vs measured FPS" Click="OnRunRtssDiagnostics" HorizontalAlignment="Left" Padding="10,5"/>
                             <TextBlock x:Name="TxtRtssDiagnostics" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource TextSecondaryBrush}"/>
                         </StackPanel>
                     </GroupBox>

@@ -150,7 +150,7 @@ public partial class SettingsWindow
             ahkStr += KeyToAhkName(key);
 
             // Check for conflicts with system hotkeys only
-            if (CheckHotkeyConflicts(ahkStr, targetName, systemOnly: true))
+            if (CheckHotkeyConflicts(ahkStr, targetName, systemOnly: targetName is not ("TxtGlobalCycleForward" or "TxtGlobalCycleBackward")))
                 tb.Text = old;
             else
                 tb.Text = ahkStr;
@@ -188,7 +188,7 @@ public partial class SettingsWindow
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Windows)) ahkStr += "#";
             ahkStr += buttonName;
 
-            if (CheckHotkeyConflicts(ahkStr, targetName, systemOnly: true))
+            if (CheckHotkeyConflicts(ahkStr, targetName, systemOnly: targetName is not ("TxtGlobalCycleForward" or "TxtGlobalCycleBackward")))
                 tb.Text = old;
             else
                 tb.Text = ahkStr;
@@ -227,7 +227,11 @@ public partial class SettingsWindow
     // ═══ GENERAL ═══
     private void OnGeneralChanged(object s, RoutedEventArgs e) { if (_loading) return; SaveGeneral(); }
     private void OnGeneralChanged(object s, SelectionChangedEventArgs e) { if (_loading) return; SaveGeneral(); }
-    private void OnGeneralChanged(object s, TextChangedEventArgs e) { if (_loading) return; SaveGeneral(); }
+    private void OnGeneralChanged(object s, TextChangedEventArgs e)
+    {
+        if (_loading || s is System.Windows.Controls.TextBox tb && tb.Text == "Press a key or mouse button...") return;
+        SaveGeneral();
+    }
 
     private void SaveGeneral()
     {
@@ -238,6 +242,8 @@ public partial class SettingsWindow
         S.ProfileCycleForwardHotkey = TxtProfileCycleForward.Text;
         S.ProfileCycleBackwardHotkey = TxtProfileCycleBackward.Text;
         S.QuickSwitchHotkey = TxtQuickSwitchHotkey.Text;
+        S.GlobalCycleForwardHotkey = TxtGlobalCycleForward.Text;
+        S.GlobalCycleBackwardHotkey = TxtGlobalCycleBackward.Text;
         S.ShowBroadcastKeyHud = ChkBroadcastHud.IsChecked == true;
         S.AutoSoloClientAudio = ChkAutoSoloAudio.IsChecked == true;
         if (int.TryParse(TxtMinimizeDelay.Text, out int md)) S.MinimizeDelay = md;
@@ -256,6 +262,7 @@ public partial class SettingsWindow
             _ => StartupSettingsMode.Off,
         };
         SaveDelayed();
+        if (_activePanel == "Hotkeys" && HotkeyAuditRows != null) BuildHotkeyAudit();
     }
 
     // ═══ THUMBNAILS ═══

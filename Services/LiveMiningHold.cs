@@ -108,13 +108,18 @@ internal sealed class LiveMiningHold
                 used = Math.Clamp(used + delta, 0, capacity);
             }
             double fraction = used / capacity;
+            bool anchored = state.Full || state.Anchor == "Emptied";
             return new("Mining", missing ? "Waiting for volumes" : $"~{used:N0} / {capacity:N0} m\u00b3",
                 missing ? 0 : fraction * 100,
                 missing ? "#829C9F" : fraction >= .85 ? "#E88991" : fraction >= .5 ? "#E0BA68" : "#65D5B6",
                 $"Live log estimate. {state.Anchor} since {state.Started.ToLocalTime():HH:mm:ss}.\n" +
                 "Mining adds volume; compression reduces it; a full notification anchors it to capacity. " +
                 "Unlogged transfers and unloading can cause drift. Use Reset beside the hold after unloading. " +
-                "Starting contents are unknown until an empty/full anchor. Changing ships starts a new estimate.");
+                "Starting contents are unknown until an empty/full anchor. Changing ships starts a new estimate.\n" +
+                (missing ? "Evidence unavailable: missing volumes or too many events since the last anchor." :
+                    anchored ? "LOG: anchored estimate; transfers may still be unobserved." :
+                    "LOG?: unanchored estimate; starting contents are unknown."),
+                EvidenceTag: missing ? "?" : anchored ? "LOG" : "LOG?");
         }
     }
 
