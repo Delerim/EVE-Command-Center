@@ -518,6 +518,9 @@ public sealed class MiningDailyStore
 
 public sealed class MiningAggregateRow
 {
+    // Populated only by corporation observer history; local log aggregates have no ESI identity evidence.
+    public long? ObserverCharacterId { get; set; }
+    public bool? ObserverCharacterNameResolved { get; set; }
     public string DayKey { get; set; } = "";
     public string Character { get; set; } = "";
     public string Ore { get; set; } = "";

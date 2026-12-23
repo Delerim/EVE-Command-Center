@@ -10,6 +10,10 @@ public sealed class MoonReportState
     public Dictionary<long, DateTimeOffset> LedgerNextCheck { get; set; } = new();
     public Dictionary<long, DateTimeOffset> LedgerCheckedUtc { get; set; } = new();
 
+    // Last successful observer-list discovery; absent in legacy archives (unknown, not zero).
+    public long LedgerObserverListCorporationId { get; set; }
+    public DateTimeOffset? LedgerObserverListCheckedUtc { get; set; }
+    public HashSet<long> LedgerObserverIds { get; set; } = new();
     public long LedgerCorporationId { get; set; }
     public long CycleAnchorStructureId { get; set; }
     public List<EsiCorporationStructure> Structures { get; set; } = new();

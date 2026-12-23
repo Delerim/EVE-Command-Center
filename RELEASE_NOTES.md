@@ -1,3 +1,10 @@
+# EVE Command Center v3.8.19
+
+- **Corporation Account Ledger reconciliation.** Flag mining-only and buyback-only groups, ungrouped miners, unresolved character IDs, missing ore quotes and unpriced volume. Filter to review groups without additional ESI requests.
+- **Observer evidence.** Record the last successful current corporation observer list; show checked, never checked, retries and overdue observers along with the recorded UTC archive span. Existing archives remain valid but unknown list coverage is labelled explicitly.
+- **Conservative accounting.** Recorded ratios are estimates, not debts or proof of historical coverage. Unresolved IDs and unpriced quantities stay visible; existing manual grouping and qualifying buyback rules remain unchanged.
+- **Regression coverage.** Includes corporation/date isolation, legacy archives, stale/failed/unchecked observers, unresolved IDs, unpriced volume and mining-only/buyback-only groups. Live ESI reconciliation is still required.
+
 # EVE Command Center v3.8.18
 
 - **Corporation Account Ledger.** Use archived ESI observer records for the selected corporation and UTC reporting dates rather than local game logs. Discover unlinked miners independently of contracts; preserve unresolved character IDs and mining volumes even when prices are missing. Historical coverage and observer freshness are displayed; estimates are not proof of debt.

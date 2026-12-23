@@ -128,6 +128,9 @@ public sealed class MoonReportService : IDisposable
     public IReadOnlyList<MiningAggregateRow> GetCorporationMiningRange(long corporationId, DateTime from, DateTime to) =>
         BuildCorporationMiningRows(_state, corporationId, from, to);
 
+    public CorporationMiningCoverage GetCorporationMiningCoverage(long corporationId, DateTime from, DateTime to) =>
+        OperationsLedgerService.BuildCorporationMiningCoverage(_state, corporationId, from, to, DateTimeOffset.UtcNow, LedgerWarning);
+
     public DateTime? GetCorporationMiningEarliestDate(long corporationId)
     {
         if (corporationId <= 0 || (_state.LedgerCorporationId > 0 && _state.LedgerCorporationId != corporationId)) return null;
@@ -146,6 +149,8 @@ public sealed class MoonReportService : IDisposable
             .Select(g => new MiningAggregateRow
             {
                 DayKey = g.Key.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ObserverCharacterId = g.Key.CharacterId,
+                ObserverCharacterNameResolved = state.CharacterNames.TryGetValue(g.Key.CharacterId, out var resolvedName) && !string.IsNullOrWhiteSpace(resolvedName),
                 Character = state.CharacterNames.TryGetValue(g.Key.CharacterId, out var name) && !string.IsNullOrWhiteSpace(name)
                     ? name : $"Character {g.Key.CharacterId}",
                 Ore = g.Select(r => r.OreName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? $"Type {g.Key.TypeId}",
@@ -226,6 +231,16 @@ public sealed class MoonReportService : IDisposable
                     "ESI did not return a corporation for the selected character.");
 
             long corporationId = character.CorporationId;
+            if (_state.LedgerCorporationId != 0 && _state.LedgerCorporationId != corporationId)
+            {
+                // Preserve archived mining, but never reuse another corporation's observer freshness.
+                _state.LedgerCheckedUtc.Clear();
+                _state.LedgerNextCheck.Clear();
+                _state.LedgerFailures.Clear();
+                _state.LedgerObserverIds.Clear();
+                _state.LedgerObserverListCheckedUtc = null;
+                _state.LedgerObserverListCorporationId = 0;
+            }
             _state.LedgerCorporationId = corporationId;
 
             progress?.Report("Loading moon drill schedules...");
@@ -299,6 +314,9 @@ public sealed class MoonReportService : IDisposable
             if (LedgerWarning == null)
             {
                 var currentIds = observers.Select(o => o.ObserverId).ToHashSet();
+                _state.LedgerObserverIds = currentIds;
+                _state.LedgerObserverListCorporationId = corporationId;
+                _state.LedgerObserverListCheckedUtc = DateTimeOffset.UtcNow;
                 foreach (var id in _state.LedgerCheckedUtc.Keys.Where(id => !currentIds.Contains(id)).ToArray()) _state.LedgerCheckedUtc.Remove(id);
                 foreach (var id in _state.LedgerNextCheck.Keys.Where(id => !currentIds.Contains(id)).ToArray()) _state.LedgerNextCheck.Remove(id);
                 foreach (var id in _state.LedgerFailures.Keys.Where(id => !currentIds.Contains(id)).ToArray()) _state.LedgerFailures.Remove(id);

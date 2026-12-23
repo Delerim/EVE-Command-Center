@@ -16,6 +16,7 @@ public partial class ContractsWindow : Window
     private IReadOnlyList<EvePilotProfile> _pilots = Array.Empty<EvePilotProfile>();
     private bool _closed;
     private int _accountLedgerRenderVersion;
+    private IReadOnlyList<OperationsLedgerRow> _accountLedgerRows = Array.Empty<OperationsLedgerRow>();
     private readonly StatTrackerService? _ledgerStats;
     private readonly AppSettings? _ledgerSettings;
     private readonly System.Func<DateTime,DateTime,IReadOnlyList<MiningAggregateRow>>? _ledgerRows;
@@ -490,8 +491,10 @@ public partial class ContractsWindow : Window
             AccountReportTitle.Text =
                 "Mining/account correlation is unavailable until the main Command Center services are running.";
 
-            AccountLedgerGrid.ItemsSource =
-                Array.Empty<OperationsLedgerRow>();
+            _accountLedgerRows = Array.Empty<OperationsLedgerRow>();
+            AccountLedgerGrid.ItemsSource = _accountLedgerRows;
+            AccountObserverEvidence.Text = "Coverage unavailable";
+            AccountIdentityEvidence.Text = AccountPriceEvidence.Text = AccountReconcileEvidence.Text = AccountEvidenceDetails.Text = "";
 
             return;
         }
@@ -564,20 +567,8 @@ public partial class ContractsWindow : Window
                     qualifyingBuybacks,
                     UnitPrice);
 
-            object? selectedKey =
-                (AccountLedgerGrid.SelectedItem as OperationsLedgerRow)?
-                    .GroupKey;
-
-            AccountLedgerGrid.ItemsSource =
-                summary.Rows;
-
-            if (selectedKey is string key)
-                AccountLedgerGrid.SelectedItem =
-                    summary.Rows.FirstOrDefault(row =>
-                        string.Equals(
-                            row.GroupKey,
-                            key,
-                            StringComparison.OrdinalIgnoreCase));
+            _accountLedgerRows = summary.Rows;
+            ApplyAccountAttentionFilter();
 
             bool unpriced = summary.Rows.Any(r => r.UnpricedUnits > 0);
             bool hasMining = summary.Rows.Any(r => r.MinedUnits > 0);
@@ -630,8 +621,22 @@ public partial class ContractsWindow : Window
                 AccountReportTitle.Text += " | " + _operations.Moons.LedgerFreshness;
             }
 
-            int missingPrices = ores.Count(ore => UnitPrice(ore) <= 0);
-            if (missingPrices > 0) AccountReportTitle.Text += $" | {missingPrices} ore prices unavailable; estimates incomplete";
+            var coverage = _ledgerRows == null ? _operations.Moons.GetCorporationMiningCoverage(Service.State.CorporationId, start.Date, end.AddDays(-1).Date) : null;
+            AccountObserverEvidence.Text = coverage?.CurrentText ?? "Observer coverage unavailable";
+            AccountIdentityEvidence.Text = $"{summary.UnresolvedCharacterIds.Count:N0} unresolved miner IDs · {summary.UngroupedMiningGroups:N0} ungrouped mining rows";
+            AccountPriceEvidence.Text = $"{summary.MissingPriceOres.Count:N0} missing ore prices · {summary.UnpricedVolumeM3:N0} m³ unpriced";
+            AccountReconcileEvidence.Text = $"{summary.MiningOnlyGroups:N0} mining-only · {summary.BuybackOnlyGroups:N0} buyback-only · {summary.ReviewGroupCount:N0} groups to review";
+            var details = new List<string> { coverage?.HistoryText ?? "Archive coverage unavailable." };
+            if (coverage?.ObserverListCheckedUtc is DateTimeOffset checkedAt)
+                details.Add($"Observer list verified {checkedAt.UtcDateTime:dd MMM yyyy HH:mm} UTC" + (coverage.ObserverListStale ? " (stale)" : ""));
+            if (!string.IsNullOrWhiteSpace(coverage?.Warning)) details.Add(coverage.Warning);
+            if (coverage?.FirstRecordedDay is not DateTime first || first > start.Date)
+                details.Add("Selected period starts before the first saved mining record, or history is unavailable.");
+            if (summary.UnresolvedCharacterIds.Count > 0) details.Add("Unresolved character IDs: " + string.Join(", ", summary.UnresolvedCharacterIds));
+            if (summary.MissingPriceOres.Count > 0) details.Add("Unavailable ore prices: " + string.Join(", ", summary.MissingPriceOres));
+            details.Add("Current observer checks do not prove historical coverage. Days without records may be inactive or missing. A buyback-only group may have mined earlier or elsewhere; mining-only is not proof of debt.");
+            AccountEvidenceDetails.Text = string.Join("\n", details);
+            if (summary.MissingPriceOres.Count > 0) AccountReportTitle.Text += " | Partial valuation";
             RefreshAccountEditor(
                 settings,
                 mining.Select(row =>
@@ -653,6 +658,17 @@ public partial class ContractsWindow : Window
         }
     }
 
+
+    private void ApplyAccountAttentionFilter()
+    {
+        if (AccountLedgerGrid == null || AccountAttentionOnly == null) return;
+        string? selectedKey = (AccountLedgerGrid.SelectedItem as OperationsLedgerRow)?.GroupKey;
+        var rows = AccountAttentionOnly.IsChecked == true ? _accountLedgerRows.Where(row => row.RequiresReview).ToArray() : _accountLedgerRows;
+        AccountLedgerGrid.ItemsSource = rows;
+        if (selectedKey != null) AccountLedgerGrid.SelectedItem = rows.FirstOrDefault(row => string.Equals(row.GroupKey, selectedKey, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void AccountAttention_Changed(object sender, RoutedEventArgs e) => ApplyAccountAttentionFilter();
 
     private void AccountReport_Changed(
         object sender,

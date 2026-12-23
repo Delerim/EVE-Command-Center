@@ -89,6 +89,24 @@ internal static partial class Program
         var missingQuote = OperationsLedgerService.Build(settings, pilots, observerRows, Array.Empty<ContractRow>(), _ => 0m);
         Check(missingQuote.Rows.Count == 2 && missingQuote.Rows.All(r => r.MinedText == "N/A" && r.CoverageText == "N/A") &&
             missingQuote.Rows.Sum(r => r.MinedVolumeM3) == 1570, "Missing prices preserve all observer miners and volume without claiming coverage");
+        Check(missingQuote.UnresolvedCharacterIds.SequenceEqual(new long[] { 123 }) && missingQuote.MissingPriceOres.SequenceEqual(new[] { "Zeolites" }) &&
+            missingQuote.UnpricedVolumeM3 == 1570 && missingQuote.MiningOnlyGroups == 2 && missingQuote.Rows.All(r => r.RequiresReview),
+            "Reconciliation retains missing character IDs, missing price names and unpriced volume");
+        var legacyCoverage = OperationsLedgerService.BuildCorporationMiningCoverage(observerState, 42, now.UtcDateTime.Date, now.UtcDateTime.Date, now);
+        Check(legacyCoverage.CurrentObserverCount == null && legacyCoverage.ObserversInRange == 2 && legacyCoverage.RecordedDaysInRange == 1 &&
+            legacyCoverage.FirstRecordedDay == now.UtcDateTime.Date.AddDays(-1), "Legacy history is retained but current observer completeness is unknown");
+        observerState.LedgerObserverListCorporationId = 42;
+        observerState.LedgerObserverListCheckedUtc = now.AddMinutes(-20);
+        observerState.LedgerObserverIds = new() { 10, 20, 30 };
+        observerState.LedgerCheckedUtc[10] = now.AddHours(-2);
+        observerState.LedgerNextCheck[10] = now.AddMinutes(-30);
+        observerState.LedgerCheckedUtc[20] = now.AddMinutes(-10);
+        observerState.LedgerFailures[30] = "test";
+        var quality = OperationsLedgerService.BuildCorporationMiningCoverage(observerState, 42, now.UtcDateTime.Date, now.UtcDateTime.Date, now);
+        Check(quality.CurrentObserverCount == 3 && quality.CheckedObservers == 2 && quality.PendingObservers == 1 &&
+            quality.FailedObservers == 1 && quality.OverdueObservers == 1, "Observer list counts unchecked, retry and overdue records without fabricating historical coverage");
+        Check(OperationsLedgerService.BuildCorporationMiningCoverage(observerState, 43, now.UtcDateTime.Date, now.UtcDateTime.Date, now).CurrentObserverCount == null,
+            "Do not reuse observer coverage for another corporation");
         var groupedMoon = MoonReportService.GroupLedgerRows(settings, pilots, new MoonLedgerRowView[]
         {
             new() { CharacterId = 1, CharacterName = "Miner One", CorporationName = "Corp", Quantity = 10, VolumeM3 = 100, EstimatedIsk = 20 },
@@ -239,6 +257,9 @@ internal static partial class Program
             solo.DifferenceText == "N/A",
             "Solo corporation miners remain separate and never fake 100 percent mining coverage");
 
+        Check(summary.MiningOnlyGroups == 1 && summary.BuybackOnlyGroups == 1 && solo.RequiresReview &&
+            !manual.RequiresReview && automatic.EvidenceText.Contains("Mining only"),
+            "Mining-only and buyback-only groups are distinguishable without asserting a debt");
         Check(
             manual.CoverageText == "100.0%" &&
             summary.UncontractedValue == 500m,
