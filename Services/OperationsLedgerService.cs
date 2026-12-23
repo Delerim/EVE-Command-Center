@@ -214,6 +214,9 @@ public static class OperationsLedgerService
             return "UNASSIGNED";
         }
 
+        var unresolvedByGroup = new Dictionary<string, HashSet<long>>(StringComparer.OrdinalIgnoreCase);
+        var unpricedOresByGroup = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var unpricedVolume = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var minedUnits = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var minedVolumes = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var unpricedUnits = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -255,7 +258,18 @@ public static class OperationsLedgerService
 
             minedUnits[key] = minedUnits.GetValueOrDefault(key) + row.Units;
             minedVolumes[key] = minedVolumes.GetValueOrDefault(key) + row.VolumeM3;
-            if (unit <= 0) unpricedUnits[key] = unpricedUnits.GetValueOrDefault(key) + row.Units;
+            if (row.ObserverCharacterNameResolved == false && row.ObserverCharacterId is long unresolved)
+            {
+                if (!unresolvedByGroup.TryGetValue(key, out var ids)) unresolvedByGroup[key] = ids = new();
+                ids.Add(unresolved);
+            }
+            if (unit <= 0)
+            {
+                unpricedUnits[key] = unpricedUnits.GetValueOrDefault(key) + row.Units;
+                unpricedVolume[key] = unpricedVolume.GetValueOrDefault(key) + row.VolumeM3;
+                if (!unpricedOresByGroup.TryGetValue(key, out var missing)) unpricedOresByGroup[key] = missing = new(StringComparer.OrdinalIgnoreCase);
+                missing.Add(row.Ore);
+            }
 
             decimal value =
                 (decimal)row.Units *
@@ -388,6 +402,9 @@ public static class OperationsLedgerService
                         MinedUnits = minedUnits.GetValueOrDefault(key),
                         MinedVolumeM3 = minedVolumes.GetValueOrDefault(key),
                         UnpricedUnits = unpricedUnits.GetValueOrDefault(key),
+                        UnpricedVolumeM3 = unpricedVolume.GetValueOrDefault(key),
+                        UnpricedOres = unpricedOresByGroup.TryGetValue(key, out var missing) ? missing.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray() : Array.Empty<string>(),
+                        UnresolvedCharacterIds = unresolvedByGroup.TryGetValue(key, out var ids) ? ids.Order().ToArray() : Array.Empty<long>(),
                         MinedBuybackValue =
                             minedByGroup.GetValueOrDefault(key),
                         ContractedBackValue =
@@ -415,6 +432,36 @@ public static class OperationsLedgerService
         return new OperationsLedgerSummary
         {
             Rows = rows
+        };
+    }
+
+    public static CorporationMiningCoverage BuildCorporationMiningCoverage(
+        MoonReportState state, long corporationId, DateTime from, DateTime to, DateTimeOffset now, string? warning = null)
+    {
+        if (corporationId <= 0 || (state.LedgerCorporationId > 0 && state.LedgerCorporationId != corporationId))
+            return new CorporationMiningCoverage { Warning = "No observer archive for the selected corporation." };
+        var records = state.LedgerHistory.Values.Where(r => r.RecordedCorporationId == corporationId && r.Quantity > 0).ToArray();
+        var inRange = records.Where(r => r.Date.Date >= from.Date && r.Date.Date <= to.Date).ToArray();
+        bool listKnown = state.LedgerObserverListCorporationId == corporationId &&
+            state.LedgerObserverListCheckedUtc is DateTimeOffset listAt && listAt <= now.AddMinutes(5);
+        var ids = listKnown ? state.LedgerObserverIds.ToArray() : Array.Empty<long>();
+        bool Checked(long id) => state.LedgerCheckedUtc.TryGetValue(id, out var last) && last <= now.AddMinutes(5);
+        bool Overdue(long id) => Checked(id) &&
+            (state.LedgerNextCheck.TryGetValue(id, out var due) ? now > due.AddMinutes(10) : now - state.LedgerCheckedUtc[id] > TimeSpan.FromHours(2));
+        return new CorporationMiningCoverage
+        {
+            FirstRecordedDay = records.Select(r => (DateTime?)r.Date.Date).Min(),
+            LastRecordedDay = records.Select(r => (DateTime?)r.Date.Date).Max(),
+            RecordedDaysInRange = inRange.Select(r => r.Date.Date).Distinct().Count(),
+            ObserversInRange = inRange.Select(r => r.ObserverId).Distinct().Count(),
+            CurrentObserverCount = listKnown ? ids.Length : null,
+            CheckedObservers = ids.Count(Checked),
+            PendingObservers = ids.Count(id => !Checked(id)),
+            FailedObservers = ids.Count(state.LedgerFailures.ContainsKey),
+            OverdueObservers = ids.Count(Overdue),
+            ObserverListCheckedUtc = listKnown ? state.LedgerObserverListCheckedUtc : null,
+            ObserverListStale = listKnown && now - state.LedgerObserverListCheckedUtc!.Value > TimeSpan.FromHours(2),
+            Warning = warning
         };
     }
 }
